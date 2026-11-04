@@ -183,6 +183,7 @@ onMounted(async () => {
   pr.bias = bias.value
   pr.layers = { ...layers }
   pr.view = view.value
+  pr.focusMinority = settings.focusMinority
   pr.labels = flowLabels()
   pr.acBand = acBand.value
   pr.beforeStep = () => {
@@ -247,6 +248,7 @@ onBeforeUnmount(() => {
 
 watch(() => [settings.style, settings.theme] as const, ([s, t]) => r.value?.setStyle(s, t))
 watch(() => settings.density, (d) => r.value?.setCount(d))
+watch(() => settings.focusMinority, (f) => { if (r.value) r.value.focusMinority = f })
 watch(() => settings.lang, () => {
   if (r.value) r.value.labels = flowLabels()
 })
@@ -362,9 +364,15 @@ watch(biasDir, () => r.value?.sim.resetCounters())
 <template>
   <section class="stage panel">
     <div class="stage-top">
-      <div class="seg" role="group" :aria-label="tx(UI.view)">
-        <button v-for="m in (['particles', 'flow', 'both'] as const)" :key="m" :aria-pressed="view === m" @click="view = m">
-          <Bi :t="UI.views[m]" />
+      <div class="view-group">
+        <div class="seg" role="group" :aria-label="tx(UI.view)">
+          <button v-for="m in (['particles', 'flow', 'both'] as const)" :key="m" :aria-pressed="view === m" @click="view = m">
+            <Bi :t="UI.views[m]" />
+          </button>
+        </div>
+        <button v-if="view !== 'flow'" class="chip chip-focus" :aria-pressed="settings.focusMinority" :title="tx(UI.focus.hint)" @click="settings.focusMinority = !settings.focusMinority">
+          <i class="dot" aria-hidden="true" />
+          <Bi :t="UI.focus.label" />
         </button>
       </div>
       <div class="layer-chips" role="group" :aria-label="tx(UI.layers)">
@@ -440,6 +448,7 @@ watch(biasDir, () => r.value?.sim.resetCounters())
     <ul class="legend">
       <li><i class="lg-dot e" /><Bi :t="UI.legend.electron" /></li>
       <li><i class="lg-dot h" /><Bi :t="UI.legend.hole" /></li>
+      <li v-if="settings.focusMinority && view !== 'flow'"><span class="faded" aria-hidden="true"><i class="lg-dot e" /><i class="lg-dot h" /></span><Bi :t="UI.focus.legend" /></li>
       <HeatLegend />
       <li><span class="beads" aria-hidden="true"><i class="lg-dot e small" /><i class="lg-dot e small" /><i class="lg-dot e small" /></span><Bi :t="UI.legend.bead" /></li>
       <template v-if="groupCount !== null">
@@ -509,6 +518,12 @@ watch(biasDir, () => r.value?.sim.resetCounters())
 </template>
 
 <style scoped>
+.view-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
 .layer-chips {
   display: flex;
   flex-wrap: wrap;
@@ -533,6 +548,12 @@ watch(biasDir, () => r.value?.sim.resetCounters())
 .chip-potential .dot { background: var(--potential); }
 .chip-conc .dot { background: linear-gradient(90deg, var(--hole) 50%, var(--electron) 50%); }
 .chip-band .dot { background: var(--ink-soft); }
+.chip-focus .dot { background: radial-gradient(circle, var(--electron) 40%, color-mix(in srgb, var(--electron) 25%, transparent) 42%); }
+.legend .faded {
+  display: inline-flex;
+  gap: 2px;
+  opacity: 0.25;
+}
 
 .overlay > .inset {
   position: absolute;

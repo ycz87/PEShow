@@ -12,6 +12,8 @@ export interface Settings {
   mascot: boolean
   lang: Lang
   density: number
+  /** 聚焦少子：PN 结舞台把中性区里的多子淡化显示（用户自选，记住选择） */
+  focusMinority: boolean
 }
 
 const KEY = 'pdvl.settings.v1'
@@ -19,7 +21,7 @@ const KEY = 'pdvl.settings.v1'
 const OLD_DENSITY: Record<string, number> = { low: 40, mid: 200, high: 900 }
 
 function load(): Settings {
-  const def: Settings = { style: 'sticker', theme: 'dark', mascot: true, lang: 'zh', density: DENSITY.def }
+  const def: Settings = { style: 'sticker', theme: 'dark', mascot: true, lang: 'zh', density: DENSITY.def, focusMinority: false }
   try {
     const s = { ...def, ...JSON.parse(localStorage.getItem(KEY) || '{}') }
     const d = typeof s.density === 'string' ? OLD_DENSITY[s.density] : s.density

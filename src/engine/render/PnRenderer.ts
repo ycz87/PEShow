@@ -23,6 +23,8 @@ export interface FlowLabels {
 }
 
 const ION_SPACING = 30
+/** 聚焦少子时多子的不透明度倍数 */
+const MAJOR_DIM = 0.18
 
 export class PnRenderer implements StageCtx {
   app = new Application()
@@ -38,6 +40,8 @@ export class PnRenderer implements StageCtx {
   fieldArrows = false
   /** 是否显示各区平均定向速度 */
   showDrift = false
+  /** 聚焦少子：中性区里的多子（P 区空穴、N 区电子）淡化，越过结的少子和结区里的载流子保持原样 */
+  focusMinority = false
   labels: FlowLabels = { diffusion: '扩散', drift: '漂移' }
   bias: BiasInfo = { ir: 0, vRange: [PN.Vmin, PN.Vmax], high: false }
   /** 每个仿真步之前调用（暂停时不调用）：叠加交流信号时由舞台组件在这里改写 sim.V */
@@ -295,11 +299,14 @@ export class PnRenderer implements StageCtx {
     this.applyScale()
   }
 
+  /** 载流子半径（像素）：粒子少 → 画大，便于看清每一个；粒子多 → 画小，避免挤成一片 */
+  get carrierR() {
+    return this.L ? Math.max(2.8, Math.min(12, (this.L.devW / 230) * Math.pow(900 / this.sim.drawTarget, 0.4))) : 4
+  }
+
   private applyScale() {
     if (!this.L) return
-    // 粒子少 → 画大，便于看清每一个；粒子多 → 画小，避免挤成一片
-    const R = Math.max(2.8, Math.min(12, (this.L.devW / 230) * Math.pow(900 / this.sim.drawTarget, 0.4)))
-    const s = R / CORE
+    const s = this.carrierR / CORE
     for (const pt of this.ePs) { pt.scaleX = pt.scaleY = s }
     for (const pt of this.hPs) { pt.scaleX = pt.scaleY = s }
     this.ionScale = Math.max(0.46, Math.min(0.6, this.L.devW / 1900))
@@ -478,11 +485,17 @@ export class PnRenderer implements StageCtx {
     const base = this.view === 'both' ? 0.75 : 1
     // 追踪模式与一圈演示：其余载流子降为 25 % 不透明度，被追踪的那个另画高亮
     const dim = (this.tracer.on && this.tracer.info) || this.lap.active ? 0.25 : 1
-    for (const [P, list] of [[this.sim.electrons, this.ePs], [this.sim.holes, this.hPs]] as const) {
+    // 从导线送进来的电子还在电极上走（外电路动画画它），走到之前不画
+    const incoming = this.circuit.incoming
+    const [dl, dr] = this.sim.depletion
+    const regions = this.sim.regions
+    for (const [P, list, home] of [[this.sim.electrons, this.ePs, 'n'], [this.sim.holes, this.hPs, 'p']] as const) {
       for (let i = 0; i < list.length; i++) {
         const pt = list[i]
-        if (show && P.alive[i]) {
-          pt.alpha = base * dim
+        if (show && P.alive[i] && !(P === this.sim.electrons && incoming.has(P.uid[i]))) {
+          const x = P.x[i]
+          const major = this.focusMinority && (x < dl || x > dr) && regions.some((g) => g.kind === home && x >= g.x0 && x < g.x1)
+          pt.alpha = base * dim * (major ? MAJOR_DIM : 1)
           pt.x = devX0 + P.x[i] * devW
           pt.y = devY0 + (P.y[i] / H) * devH
         } else pt.alpha = 0

@@ -49,6 +49,8 @@ export interface StageCtx {
   readonly bias: BiasInfo
   /** 渲染时钟（真实秒，不随慢放变化） */
   readonly time: number
+  /** 载流子在画布上的半径（像素） */
+  readonly carrierR: number
   /** 器件归一化坐标 → 画布像素 */
   X(x: number): number
   Y(y: number): number

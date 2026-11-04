@@ -11,6 +11,14 @@ export const UI = {
     both: { zh: '叠加', en: 'Overlay' },
   },
   layers: { zh: '图层', en: 'Layers' },
+  focus: {
+    label: { zh: '聚焦少子', en: 'Focus on minority carriers' },
+    hint: {
+      zh: '把 P 区的空穴、N 区的电子（多子）淡化，越过结的少子更显眼。只改显示，不影响仿真、计数器和电流',
+      en: 'Fade the majority carriers (holes in P, electrons in N) so the injected minority carriers stand out. Display only; the simulation, counters and current are unchanged',
+    },
+    legend: { zh: '淡色：多子（聚焦少子时淡化显示）', en: 'Faded: majority carriers (focus mode)' },
+  },
   layerNames: {
     field: { zh: '电场 |E|', en: 'Field |E|' },
     potential: { zh: '电势 φ', en: 'Potential φ' },
