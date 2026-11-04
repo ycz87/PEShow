@@ -31,12 +31,19 @@ export type { Formula, Line, Mood } from '../../common/content'
  * - dynOff：关断，反向恢复
  * - dynDidt：手册的 di_F/dt 测法（t_a、t_b、I_RM、软度）与动态参数表
  * - dynSoft：软恢复与硬恢复（手册测法下叠在一张图上）
+ *
+ * 1.5 的各步：
+ * - fastTau：寿命滑块、载流子分布、U_F–Q_F 折中曲线与关断波形
+ * - fastCenters：复合中心的能带图动画与四种寿命控制方法
+ * - fastSoft：同样存储电荷下的两种分布（强阳极 / 弱阳极）
+ * - fastClasses：按恢复速度分类与选用
  */
 export type PinMode =
   | 'apps' | 'dilemma' | 'structure' | 'reverse' | 'ohmic' | 'forward' | 'result'
   | 'symbol' | 'section' | 'to247' | 'pressfit' | 'packages'
   | 'staticAll' | 'staticFwd' | 'staticRev' | 'staticTemp'
   | 'dynOn' | 'dynOff' | 'dynDidt' | 'dynSoft'
+  | 'fastTau' | 'fastCenters' | 'fastSoft' | 'fastClasses'
 
 /**
  * 舞台工具

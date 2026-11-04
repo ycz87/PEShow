@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// 1.3、1.4 各步顶部的器件说明：曲线来自示例 PiN（理想化模型），手册数值来自哪几份真实数据手册（附官网链接与版本）。
+// 1.3–1.5 各步顶部的器件说明：曲线来自示例 PiN（理想化模型），手册数值来自哪几份真实数据手册（附官网链接与版本）。
 // extra = false 时只列 STTH3012（1.4）
 import Bi from './Bi.vue'
 import Rich from './Rich.vue'

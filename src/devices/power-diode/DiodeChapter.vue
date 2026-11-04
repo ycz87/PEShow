@@ -19,6 +19,10 @@ import PinStaticTemp from '../../components/PinStaticTemp.vue'
 import PinDynOn from '../../components/PinDynOn.vue'
 import PinDynOff from '../../components/PinDynOff.vue'
 import PinDynSoft from '../../components/PinDynSoft.vue'
+import PinFastTau from '../../components/PinFastTau.vue'
+import PinFastCenters from '../../components/PinFastCenters.vue'
+import PinFastSoft from '../../components/PinFastSoft.vue'
+import PinFastClasses from '../../components/PinFastClasses.vue'
 import PinDynDidt from '../../components/PinDynDidt.vue'
 // 3D 舞台带着 Three.js，只在进入 1.2 的 3D 步骤时才加载
 const Diode3DStage = defineAsyncComponent(() => import('../../components/Diode3DStage.vue'))
@@ -107,6 +111,10 @@ const TEXT = {
       <PinDynOff v-else-if="step.mode === 'dynOff'" />
       <PinDynDidt v-else-if="step.mode === 'dynDidt'" />
       <PinDynSoft v-else-if="step.mode === 'dynSoft'" />
+      <PinFastTau v-else-if="step.mode === 'fastTau'" />
+      <PinFastCenters v-else-if="step.mode === 'fastCenters'" />
+      <PinFastSoft v-else-if="step.mode === 'fastSoft'" />
+      <PinFastClasses v-else-if="step.mode === 'fastClasses'" />
       <section v-else class="wip panel"><Bi :t="UI.wip" /></section>
     </template>
 
