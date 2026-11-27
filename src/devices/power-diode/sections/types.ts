@@ -37,6 +37,12 @@ export type { Formula, Line, Mood } from '../../common/content'
  * - fastCenters：复合中心的能带图动画与四种寿命控制方法
  * - fastSoft：同样存储电荷下的两种分布（强阳极 / 弱阳极）
  * - fastClasses：按恢复速度分类与选用
+ *
+ * 1.6 的各步（粒子舞台跑 SkySim：金属 / N⁻ / N⁺）：
+ * - skyContact：金属–半导体接触与势垒区（重新接触）
+ * - skyForward：正向导通，只有电子
+ * - skyReverse：导通 / 关断切换，与示例 PiN 的关断波形对比
+ * - skyCosts：两个代价（漏电流大、耐压上不去）
  */
 export type PinMode =
   | 'apps' | 'dilemma' | 'structure' | 'reverse' | 'ohmic' | 'forward' | 'result'
@@ -44,6 +50,7 @@ export type PinMode =
   | 'staticAll' | 'staticFwd' | 'staticRev' | 'staticTemp'
   | 'dynOn' | 'dynOff' | 'dynDidt' | 'dynSoft'
   | 'fastTau' | 'fastCenters' | 'fastSoft' | 'fastClasses'
+  | 'skyContact' | 'skyForward' | 'skyReverse' | 'skyCosts'
 
 /**
  * 舞台工具

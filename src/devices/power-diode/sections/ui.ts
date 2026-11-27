@@ -27,6 +27,9 @@ export const PIN_LABELS: Record<keyof PinLabels, BiText> = {
   vEv: { zh: '电动车平台', en: 'EV platform' },
 }
 
+/** 1.6 粒子舞台（前三步）的示意说明 */
+const SKY_STAGE = { zh: '与第 0 章同一套粒子，只有电子。浓度压缩：金属、N⁺ 的电子约为 N⁻ 的 46 倍（真实金属约为 N⁻ 的 10⁷ 倍）；零偏的势垒区画宽了（真实只占 N⁻ 的约 5 %）；坎的高度、电子的速度、电场箭头的长短是示意，坎图的纵轴不按比例。反偏时从金属翻回 N⁻ 的电子按真实漏电流的 0.4 次方压缩（真实值跨 4 个数量级）。读数为示例肖特基的模型计算值（200 V、0.3 cm²、qφ_B = 0.75 eV、25 °C）。', en: 'Same particles as chapter 0, electrons only. Densities compressed: metal and N⁺ hold ~46× the N⁻ electrons (real metal ~10⁷× the N⁻ doping); the zero-bias barrier region is drawn wider (really ~5 % of N⁻); barrier height, speeds and field arrows are illustrative, and the barrier chart is not to scale. Electrons climbing back from the metal are compressed as leakage^0.4 (real values span 4 decades). Readouts come from the example Schottky model (200 V, 0.3 cm², qφ_B = 0.75 eV, 25 °C).' }
+
 export const UI = {
   ...COMMON_UI,
   trace: { zh: '追踪一个空穴', en: 'Trace one hole' },
@@ -170,6 +173,10 @@ export const UI = {
     fastCenters: { zh: '示意：教室图里座位、折叠椅的个数和动画快慢都是示意的，只表示"折叠椅越多、寿命越短"；寿命档位（20 µs、1 µs、0.2 µs、50 ns、10 ns）按寿命与复合中心浓度成反比取，是量级。真实复合中心的浓度只有硅原子的十亿分之一到十万分之一。方法对比为定性，取自 Lutz 等的文献与厂家资料。', en: 'Illustrative: seat and chair counts and the animation speed are not to scale; they only show "more chairs, shorter lifetime". The lifetime steps (20 µs, 1 µs, 0.2 µs, 50 ns, 10 ns) are orders of magnitude with lifetime inversely proportional to centre density. Real centres number one per 10⁵–10⁹ silicon atoms. Qualitative method comparison from Lutz et al. and manufacturer notes.' },
     fastSoft: { zh: '模型计算值（25 °C、30 A）。B 的弱阳极用注入效率 γ = 0.35 表示（P⁺ 端只有 35 % 的电流由空穴携带），体寿命 0.5 µs；两者的存储电荷相近。软度一行是 1.4 瞬态模型在手册测法下的结果，算不准，只说明模型的局限。', en: 'Model (25 °C, 30 A). B’s weak anode is modelled by an injection efficiency γ = 0.35 with a bulk lifetime of 0.5 µs; stored charges are similar. The softness row comes from the 1.4 transient model under the datasheet method; it is unreliable and shown only to state the model’s limit.' },
     fastClasses: { zh: '分类没有统一标准，表中是厂家命名的大致档次；数值取自各厂家手册（见讲解区）。', en: 'There is no common standard; the classes are rough manufacturer groupings, values from the datasheets cited.' },
+    skyContact: SKY_STAGE,
+    skyForward: SKY_STAGE,
+    skyReverse: SKY_STAGE,
+    skyCosts: { zh: '模型计算值（100 A/cm²、25 °C）：漂移区按平行平面击穿刚好等于耐压设计（Baliga 经验式），肖特基 = 坎上压降（qφ_B = 0.75 eV）+ 漂移区欧姆压降，PiN 用 1.1 的模型（同样的漂移区）。不计终端结构、衬底与封装电阻。两只真实器件按手册额定电流时的最大 U_F 标出（STPS60SM200C 为结温 25 °C，MBR40250 为壳温 25 °C，都是脉冲测试）；手册没有芯片面积，电流密度未知，只作位置参照。', en: 'Model (100 A/cm², 25 °C): drift region sized so plane-parallel breakdown equals the rating (Baliga fit); Schottky = barrier drop (qφ_B = 0.75 eV) + ohmic drift drop; PiN uses the 1.1 model with the same drift region. No termination, substrate or package resistance. The two real parts are plotted at their maximum U_F at rated current (STPS60SM200C at T_j = 25 °C, MBR40250 at T_C = 25 °C, both pulse tests); the datasheets give no chip area, so the current density is unknown. Position reference only.' },
   },
   va: {
     title: { zh: 'V-A 曲线', en: 'V-A curve' },

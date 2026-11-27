@@ -4,7 +4,7 @@ import Bi from './Bi.vue'
 import DiodeSymbol from './DiodeSymbol.vue'
 import type { BiText } from '../app/settings'
 
-defineProps<{ conducting: boolean; note: BiText }>()
+withDefaults(defineProps<{ conducting: boolean; note: BiText; schottky?: boolean }>(), { schottky: false })
 
 const TEXT = {
   symbol: { zh: '图形符号', en: 'Symbol' },
@@ -18,7 +18,7 @@ const TEXT = {
       <b><Bi :t="TEXT.symbol" /></b>
       <small>{{ TEXT.std }}</small>
     </figcaption>
-    <DiodeSymbol :conducting="conducting" />
+    <DiodeSymbol :conducting="conducting" :schottky="schottky" />
     <p class="sym-note"><Bi :t="note" /></p>
   </figure>
 </template>

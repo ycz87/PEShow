@@ -25,7 +25,8 @@ export function useSteps<S extends StepBase, Sec extends SectionBase<S>>(section
     if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.isContentEditable)) return
     if (e.key === 'ArrowRight' || e.key === 'PageDown') next(1)
     else if (e.key === 'ArrowLeft' || e.key === 'PageUp') next(-1)
-    else if (!extra?.(e)) return
+    // 焦点在按钮、链接上时，空格等键留给它自己（按下按钮），不触发章节的快捷键
+    else if (t?.closest('button, a') || !extra?.(e)) return
     e.preventDefault()
   }
   onMounted(() => window.addEventListener('keydown', onKey))

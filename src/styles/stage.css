@@ -169,6 +169,7 @@
 }
 .stage .overlay > .region.p { background: color-mix(in srgb, var(--p-region) 30%, transparent); }
 .stage .overlay > .region.n { background: color-mix(in srgb, var(--n-region) 30%, transparent); }
+.stage .overlay > .region.m { background: color-mix(in srgb, #8c98ae 35%, transparent); }
 .stage .overlay > .region.scr {
   background: color-mix(in srgb, var(--field) 26%, transparent);
   font-size: 0.85rem;

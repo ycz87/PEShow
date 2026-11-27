@@ -22,6 +22,16 @@ export interface Series {
   u: Float64Array
 }
 
+/** 波形在 t 处的值（线性插值）；早于第一个采样取首值，晚于最后一个采样取末值 */
+export function seriesAt(s: Series, ch: 'i' | 'u', t: number) {
+  const a = ch === 'i' ? s.i : s.u
+  const k = s.t.findIndex((x) => x >= t)
+  if (k < 0) return a[a.length - 1]
+  if (k === 0) return a[0]
+  const f = (t - s.t[k - 1]) / (s.t[k] - s.t[k - 1])
+  return a[k - 1] + (a[k] - a[k - 1]) * f
+}
+
 export const toSeries = (w: PinWave): Series => ({
   t: Float64Array.from(w.frames, (f) => f.t),
   i: Float64Array.from(w.frames, (f) => f.i),

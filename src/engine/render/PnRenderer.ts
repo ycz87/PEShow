@@ -398,7 +398,13 @@ export class PnRenderer implements StageCtx {
     g.clear()
     const regionA = def.particle === 'sticker' ? (dark ? 0.24 : 0.55) : dark ? 0.13 : 0.16
     // 各掺杂区的底色：重掺杂更深、淡掺杂更浅（按掺杂水平的对数）
+    const metal = hexToNum(dark ? '#C9D3E6' : '#8C98AE')
     for (const r of this.sim.regions) {
+      if (r.kind === 'm') {
+        // 金属（肖特基二极管的阳极）：灰色，比电极淡
+        g.rect(this.X(r.x0), devY0, (r.x1 - r.x0) * devW, devH).fill({ color: metal, alpha: dark ? 0.3 : 0.4 })
+        continue
+      }
       const a = regionA * Math.min(2, Math.max(0.3, 1 + 0.35 * Math.log2(r.level)))
       g.rect(this.X(r.x0), devY0, (r.x1 - r.x0) * devW, devH).fill({ color: hexToNum(r.kind === 'p' ? p.pRegion : p.nRegion), alpha: a })
     }
@@ -418,7 +424,6 @@ export class PnRenderer implements StageCtx {
     const bw = def.borderWidth
     g.rect(devX0, devY0, devW, devH).stroke({ width: Math.max(1.5, bw), color: hexToNum(p.line), alpha: Math.min(1, colorAlpha(p.line) * 2.5) })
     const cw = 9
-    const metal = hexToNum(dark ? '#C9D3E6' : '#8C98AE')
     g.roundRect(devX0 - cw - 3, devY0 - 4, cw, devH + 8, 3).fill({ color: metal }).stroke({ width: bw > 1 ? 2 : 1, color: hexToNum(p.line) })
     g.roundRect(devX0 + devW + 3, devY0 - 4, cw, devH + 8, 3).fill({ color: metal }).stroke({ width: bw > 1 ? 2 : 1, color: hexToNum(p.line) })
   }

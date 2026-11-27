@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// 二极管图形符号（GB/T 4728.5 / IEC 60617-05）：三角形指向竖线，电流由阳极 A 流向阴极 K
-defineProps<{ conducting: boolean }>()
+// 二极管图形符号（GB/T 4728.5 / IEC 60617-05）：三角形指向竖线，电流由阳极 A 流向阴极 K。
+// 肖特基二极管（schottky）的阴极竖线两端各弯一个钩，成 S 形
+withDefaults(defineProps<{ conducting: boolean; schottky?: boolean }>(), { schottky: false })
 </script>
 
 <template>
@@ -9,7 +10,8 @@ defineProps<{ conducting: boolean }>()
       <path d="M16 42 H78" />
       <path d="M122 42 H184" />
       <path d="M80 22 L80 62 L118 42 Z" :fill="conducting ? 'var(--accent)' : 'color-mix(in srgb, var(--ink) 10%, transparent)'" class="tri" />
-      <path d="M120 21 V63" />
+      <path v-if="schottky" d="M128 29 V21 H120 V63 H112 V55" />
+      <path v-else d="M120 21 V63" />
     </g>
     <circle cx="16" cy="42" r="4.5" fill="var(--ink)" />
     <circle cx="184" cy="42" r="4.5" fill="var(--ink)" />

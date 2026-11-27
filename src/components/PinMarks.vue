@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// 第 1 章粒子舞台画布上方的标注（与画布同坐标）：各区名称、耗尽层、A / K 电极与外电路计数器。
+// 第 1 章粒子舞台画布上方的标注（与画布同坐标）：各区名称、耗尽层、A / K 电极与外电路计数器（PiN 与肖特基共用）。
 // 放在舞台的 .overlay 里，样式见 styles/stage.css
 import { computed } from 'vue'
 import Bi from './Bi.vue'
@@ -20,10 +20,13 @@ const props = withDefaults(
     counts: { outA: number; inK: number }
     /** N 区的名称（默认 N⁻） */
     nName?: BiText
+    /** 阳极一侧的区：名称与种类（默认 P⁺；肖特基二极管是金属 m） */
+    aName?: BiText
+    aKind?: 'p' | 'm'
     /** 1.1-3：给三个区加掺杂说明，高亮中间的 N⁻ */
     structure?: boolean
   }>(),
-  { xa: PIN_SIM.XA, xk: PIN_SIM.XK, nName: () => UI.regions.nMinus },
+  { xa: PIN_SIM.XA, xk: PIN_SIM.XK, nName: () => UI.regions.nMinus, aName: () => UI.regions.pPlus, aKind: 'p' },
 )
 
 const m = computed(() => {
@@ -58,7 +61,7 @@ const m = computed(() => {
 </script>
 
 <template>
-  <span class="region p" :style="{ left: `${m.pX}px`, top: `${m.labelY}px` }"><Bi :t="UI.regions.pPlus" /></span>
+  <span class="region" :class="aKind" :style="{ left: `${m.pX}px`, top: `${m.labelY}px` }"><Bi :t="aName" /></span>
   <Transition name="fade">
     <span v-if="m.showN" class="region n light" :style="{ left: `${m.nX}px`, top: `${m.labelY}px` }"><Bi :t="nName" /></span>
   </Transition>

@@ -48,7 +48,8 @@ export type SimEvent = PairEvent | ContactEvent
 export interface DopedRegion {
   x0: number
   x1: number
-  kind: 'p' | 'n'
+  /** m = 金属（肖特基二极管的阳极，画成灰色，没有离子） */
+  kind: 'p' | 'n' | 'm'
   /** 掺杂相对水平：1 为普通（第 0 章的 P、N 区），> 1 为重掺杂，< 1 为淡掺杂（只影响底色深浅） */
   level: number
   /** 淡掺杂区只画这么多个离子（与该区的多子个数相同）；不给则按晶格铺满 */

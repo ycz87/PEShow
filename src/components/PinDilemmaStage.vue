@@ -4,14 +4,15 @@
 //  - ① 加反向电压：同一个逐渐升高的电压，浓而短的先击穿
 //  - ② 通大电流：同样的电流密度（只算欧姆电阻），淡而长的压降大、发热多
 // 电场三角形与"面积就是电压"留到 1.1-4（P⁺N⁻N⁺ 如何耐压）再讲
-import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import Bi from './Bi.vue'
 import HeatLegend from './HeatLegend.vue'
 import StageTransport from './StageTransport.vue'
 import DensitySlider from './DensitySlider.vue'
 import PinMarks from './PinMarks.vue'
 import PinBars, { type BarRow } from './PinBars.vue'
-import { fillBi, tx, type BiText } from '../app/settings'
+import TestTabs from './TestTabs.vue'
+import { fillBi, type BiText } from '../app/settings'
 import { useSlider } from '../app/useSlider'
 import { usePinStage } from '../app/usePinStage'
 import { PIN, ohmicDrop, oneSidedJunction } from '../engine/physics/pin'
@@ -39,9 +40,18 @@ const RAMP = 110
 
 type Test = 'block' | 'conduct'
 const test = ref<Test>('block')
-/** 两种考验各看过没有：没看过的标签页会闪动，提醒别漏掉 */
-const seen = reactive<Record<Test, boolean>>({ block: true, conduct: false })
+const TABS = (['block', 'conduct'] as const).map((key) => ({ key, ...C[key] }))
+const PANEL = `dilemma-${useId()}`
+/** 两种考验各看过没有（标签卡组件记着）：没看过的那张会闪动，结果区也提示去看 */
+const tabs = ref<{ seen: Record<string, boolean>; focusTab(k: Test): void }>()
+const seen = computed(() => tabs.value?.seen ?? { block: true })
 const other = computed<Test>(() => (test.value === 'block' ? 'conduct' : 'block'))
+/** 结果区的"去看另一项"：切过去，并把焦点交给新标签（这个按钮随即消失，焦点不能落空） */
+function goOther() {
+  const k = other.value
+  test.value = k
+  nextTick(() => tabs.value?.focusTab(k))
+}
 const playing = ref(true)
 const SPEEDS = [0.25, 0.5, 1, 2]
 const speed = ref(1)
@@ -85,10 +95,7 @@ function replay() {
   l.replay()
 }
 watch(() => props.step.id, replay)
-watch(test, (t) => {
-  seen[t] = true
-  replay()
-})
+watch(test, replay)
 
 // ───────────── 两个结的数值（模型） ─────────────
 interface Dev {
@@ -128,78 +135,65 @@ const whyLow = fillBi(C.whyLow, { a: fmtW(devs[0].P), b: fmtW(devs[1].P), ud: fm
 
 <template>
   <section class="stage panel">
-    <div class="tests" role="tablist" :aria-label="tx(C.test)">
-      <button
-        v-for="t in (['block', 'conduct'] as const)"
-        :key="t"
-        role="tab"
-        class="test"
-        :class="{ on: test === t, fresh: !seen[t] }"
-        :aria-selected="test === t"
-        @click="test = t"
-      >
-        <span class="test-tag"><Bi :t="C[t].tag" /></span>
-        <b class="test-title"><Bi :t="C[t].title" /></b>
-        <small><Bi :t="C[t].sub" /></small>
-        <i v-if="!seen[t]" class="new"><Bi :t="C.new" /></i>
-      </button>
-    </div>
+    <TestTabs ref="tabs" v-model="test" :tabs="TABS" :label="C.test" :fresh="C.new" :panel="PANEL" />
+    <div :id="PANEL" role="tabpanel" class="tab-panel" tabindex="0" :aria-labelledby="`${PANEL}-tab-${test}`">
 
-    <p class="ro">
-      <span v-if="test === 'block'"><Bi :t="C.sameU" /> <b class="fld">{{ u.toFixed(0) }}</b> V</span>
-      <span v-else><Bi :t="C.sameJ" /> <b class="acc">{{ J }}</b> A/cm²（{{ CURRENT }} A）</span>
-    </p>
+      <p class="ro">
+        <span v-if="test === 'block'"><Bi :t="C.sameU" /> <b class="fld">{{ u.toFixed(0) }}</b> V</span>
+        <span v-else><Bi :t="C.sameJ" /> <b class="acc">{{ J }}</b> A/cm²（{{ CURRENT }} A）</span>
+      </p>
 
-    <div v-for="st in stages" :key="st.x.key" class="dev">
-      <div class="dev-head">
-        <b class="dev-title"><Bi :t="st.x.title" /></b>
-        <span><Bi :t="spec(st.x)" /></span>
-        <span v-if="test === 'conduct'" class="dev-live">
-          <Bi :t="C.speed" /> <b>{{ sci(st.x.v, 1) }}</b> cm/s · <Bi :t="C.drop" /> <b class="danger">{{ fmtV(st.x.U) }}</b> V · <Bi :t="C.heat" /> <b class="danger">{{ fmtW(st.x.P) }}</b> W
-        </span>
-      </div>
-      <div :ref="(el) => (st.host.value = el as HTMLDivElement)" class="canvas-host" :style="{ height: `${hostH}px` }">
-        <div v-if="st.s.L.value" class="overlay" aria-hidden="true">
-          <PinMarks :L="st.s.L.value" :xa="st.s.xa.value" :xk="st.s.xk.value" :depl="st.s.depl.value" :counts="st.s.counts.value" :n-name="UI.regions.n" />
-          <span v-if="st.broken" class="broke" :style="{ left: `${st.s.L.value.devX0 + st.s.L.value.devW / 2}px`, top: `${st.s.L.value.devY0 + st.s.L.value.devH / 2}px` }">
-            <Bi :t="C.broke" />
+      <div v-for="st in stages" :key="st.x.key" class="dev">
+        <div class="dev-head">
+          <b class="dev-title"><Bi :t="st.x.title" /></b>
+          <span><Bi :t="spec(st.x)" /></span>
+          <span v-if="test === 'conduct'" class="dev-live">
+            <Bi :t="C.speed" /> <b>{{ sci(st.x.v, 1) }}</b> cm/s · <Bi :t="C.drop" /> <b class="danger">{{ fmtV(st.x.U) }}</b> V · <Bi :t="C.heat" /> <b class="danger">{{ fmtW(st.x.P) }}</b> W
           </span>
         </div>
+        <div :ref="(el) => (st.host.value = el as HTMLDivElement)" class="canvas-host" :style="{ height: `${hostH}px` }">
+          <div v-if="st.s.L.value" class="overlay" aria-hidden="true">
+            <PinMarks :L="st.s.L.value" :xa="st.s.xa.value" :xk="st.s.xk.value" :depl="st.s.depl.value" :counts="st.s.counts.value" :n-name="UI.regions.n" />
+            <span v-if="st.broken" class="broke" :style="{ left: `${st.s.L.value.devX0 + st.s.L.value.devW / 2}px`, top: `${st.s.L.value.devY0 + st.s.L.value.devH / 2}px` }">
+              <Bi :t="C.broke" />
+            </span>
+          </div>
+        </div>
       </div>
-    </div>
 
-    <div class="result">
-      <template v-if="test === 'block'">
-        <PinBars :title="C.bvName" :rows="bvRows" :marker="u / U_MAX">
-          <p class="verdict"><Bi :t="blockVerdict" /></p>
-        </PinBars>
-      </template>
-      <template v-else>
-        <PinBars :title="C.dropName" :rows="dropRows">
-          <p class="verdict"><Bi :t="conductVerdict" /></p>
-        </PinBars>
-        <PinBars :title="C.heatName" :rows="heatRows" />
-        <p class="why"><b><Bi :t="C.whyLowTitle" /></b> <Bi :t="whyLow" /></p>
-      </template>
-      <button v-if="!seen[other]" class="next" @click="test = other"><Bi :t="C[other].next" /></button>
-      <p v-else class="dilemma"><Bi :t="C.dilemma" /></p>
-    </div>
+      <div class="result">
+        <template v-if="test === 'block'">
+          <PinBars :title="C.bvName" :rows="bvRows" :marker="u / U_MAX">
+            <p class="verdict"><Bi :t="blockVerdict" /></p>
+          </PinBars>
+        </template>
+        <template v-else>
+          <PinBars :title="C.dropName" :rows="dropRows">
+            <p class="verdict"><Bi :t="conductVerdict" /></p>
+          </PinBars>
+          <PinBars :title="C.heatName" :rows="heatRows" />
+          <p class="why"><b><Bi :t="C.whyLowTitle" /></b> <Bi :t="whyLow" /></p>
+        </template>
+        <button v-if="!seen[other]" class="next" @click="goOther"><Bi :t="C[other].next" /></button>
+        <p v-else class="dilemma"><Bi :t="C.dilemma" /></p>
+      </div>
 
-    <ul class="legend">
-      <li><i class="lg-dot e" /><Bi :t="STAGE_UI.legend.electron" /></li>
-      <li><i class="lg-dot h" /><Bi :t="STAGE_UI.legend.hole" /></li>
-      <HeatLegend />
-    </ul>
+      <ul class="legend">
+        <li><i class="lg-dot e" /><Bi :t="STAGE_UI.legend.electron" /></li>
+        <li><i class="lg-dot h" /><Bi :t="STAGE_UI.legend.hole" /></li>
+        <HeatLegend />
+      </ul>
 
-    <div class="stage-bottom">
-      <StageTransport v-model:playing="playing" v-model:speed="speed" :speeds="SPEEDS" @replay="replay">
-        <template #end><DensitySlider :hint="UI.densityHint" /></template>
-      </StageTransport>
-      <label v-if="test === 'block'" class="bias rev">
-        <span class="bias-name"><Bi :t="UI.urev" /></span>
-        <input type="range" min="0" :max="U_MAX" step="10" :value="uSlider.shown" @input="uSlider.input" @change="uSlider.release" />
-        <output class="bias-val">{{ u.toFixed(0) }}<small> V</small></output>
-      </label>
+      <div class="stage-bottom">
+        <StageTransport v-model:playing="playing" v-model:speed="speed" :speeds="SPEEDS" @replay="replay">
+          <template #end><DensitySlider :hint="UI.densityHint" /></template>
+        </StageTransport>
+        <label v-if="test === 'block'" class="bias rev">
+          <span class="bias-name"><Bi :t="UI.urev" /></span>
+          <input type="range" min="0" :max="U_MAX" step="10" :value="uSlider.shown" @input="uSlider.input" @change="uSlider.release" />
+          <output class="bias-val">{{ u.toFixed(0) }}<small> V</small></output>
+        </label>
+      </div>
     </div>
 
     <p class="scaled"><Bi :t="UI.scaled[step.mode]" /></p>
@@ -207,61 +201,8 @@ const whyLow = fillBi(C.whyLow, { a: fmtW(devs[0].P), b: fmtW(devs[1].P), ud: fm
 </template>
 
 <style scoped>
-.tests {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-.test {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  padding: 10px 14px;
-  border-radius: 14px;
-  border: 2.5px solid color-mix(in srgb, var(--ink) 25%, transparent);
-  background: color-mix(in srgb, var(--ink) 4%, transparent);
-  color: var(--ink);
-  text-align: left;
-  cursor: pointer;
-  font: inherit;
-}
-.test-tag {
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: var(--ink-soft);
-}
-.test-title {
-  font-family: var(--font-display);
-  font-size: 1.2rem;
-  line-height: 1.2;
-}
-.test small { font-size: 0.78rem; color: var(--ink-soft); }
-.test.on {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
-}
-.test.on .test-tag { color: var(--accent); }
-.test.fresh { animation: fresh 1.2s ease-in-out infinite; }
-@keyframes fresh { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 45%, transparent); } }
-.test .new {
-  position: absolute;
-  top: -9px;
-  right: 10px;
-  padding: 0 0.6em;
-  border-radius: 999px;
-  font-style: normal;
-  font-size: 0.72rem;
-  font-weight: 800;
-  line-height: 1.6;
-  color: #fff;
-  background: var(--danger);
-}
-@media (max-width: 560px) {
-  .tests { grid-template-columns: 1fr; }
-}
-
+/* 标签面板：两种考验各自的舞台、结果、图例与控制（反向电压滑块只属于考验 ①） */
+.tab-panel { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .result {
   display: flex;
   flex-direction: column;
@@ -297,4 +238,5 @@ const whyLow = fillBi(C.whyLow, { a: fmtW(devs[0].P), b: fmtW(devs[1].P), ud: fm
   cursor: pointer;
   animation: fresh 1.2s ease-in-out infinite;
 }
+@keyframes fresh { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 45%, transparent); } }
 </style>

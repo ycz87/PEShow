@@ -24,6 +24,10 @@ import PinFastCenters from '../../components/PinFastCenters.vue'
 import PinFastSoft from '../../components/PinFastSoft.vue'
 import PinFastClasses from '../../components/PinFastClasses.vue'
 import PinDynDidt from '../../components/PinDynDidt.vue'
+import SkyDeviceStage from '../../components/SkyDeviceStage.vue'
+import SkyFwdTable from '../../components/SkyFwdTable.vue'
+import SkyOffCompare from '../../components/SkyOffCompare.vue'
+import SkyCosts from '../../components/SkyCosts.vue'
 // 3D 舞台带着 Three.js，只在进入 1.2 的 3D 步骤时才加载
 const Diode3DStage = defineAsyncComponent(() => import('../../components/Diode3DStage.vue'))
 import PinVA from '../../components/PinVA.vue'
@@ -32,6 +36,7 @@ import { exposeDebug } from '../../app/debug'
 import { useSteps } from '../../app/useSteps'
 import { CHAPTER } from './sections'
 import { UI } from './sections/ui'
+import { UI_SKY } from './sections/uiSky'
 import type { PinState, Step } from './sections/types'
 
 const s = reactive<PinState>({ urev: 600, current: 30 })
@@ -60,11 +65,20 @@ const onDevice = computed(() => ['structure', 'reverse', 'ohmic', 'forward'].inc
 const on3d = computed(() => ['to247', 'pressfit'].includes(step.value.mode))
 
 /** 二极管符号的导通状态：正偏画面里点亮 */
-const conducting = computed(() => step.value.mode === 'forward' || step.value.mode === 'ohmic' || step.value.mode === 'result')
+/** 1.6 看舞台此刻是否导通（第 4 步没有导通的画面，不点亮） */
+const conducting = computed(() => (onSky.value ? !!skyView.value && skyOn.value : ['forward', 'ohmic', 'result'].includes(step.value.mode)))
+
+/** 1.6 肖特基二极管：符号换成肖特基的；前三步共用一个粒子舞台（换步时连续运行） */
+const onSky = computed(() => secIdx.value === CHAPTER.sections.findIndex((x) => x.id === '1.6'))
+const SKY_VIEW = { skyContact: 'contact', skyForward: 'forward', skyReverse: 'reverse' } as const
+const skyView = computed(() => SKY_VIEW[step.value.mode as keyof typeof SKY_VIEW])
+/** 肖特基舞台此刻是否导通（第 3 步随"关断"按钮变化） */
+const skyOn = ref(false)
 
 onExtraKey((e) => {
-  if (e.key !== ' ') return false
-  stage.value?.togglePlay()
+  // 这一步没有可播放的舞台（如 1.6-4）时不截走空格
+  if (e.key !== ' ' || !stage.value) return false
+  stage.value.togglePlay()
   return true
 })
 
@@ -91,7 +105,7 @@ const TEXT = {
     @go="go"
   >
     <template #symbol>
-      <SymbolCard :conducting="conducting" :note="TEXT.symNote" />
+      <SymbolCard :conducting="conducting" :note="onSky ? UI_SKY.symNote : TEXT.symNote" :schottky="onSky" />
     </template>
 
     <template #stage>
@@ -115,6 +129,13 @@ const TEXT = {
       <PinFastCenters v-else-if="step.mode === 'fastCenters'" />
       <PinFastSoft v-else-if="step.mode === 'fastSoft'" />
       <PinFastClasses v-else-if="step.mode === 'fastClasses'" />
+      <SkyDeviceStage v-else-if="skyView" ref="stage" :view="skyView" @conducting="skyOn = $event">
+        <template #default="{ off }">
+          <SkyFwdTable v-if="skyView === 'forward'" />
+          <SkyOffCompare v-else-if="skyView === 'reverse'" :off="off" />
+        </template>
+      </SkyDeviceStage>
+      <SkyCosts v-else-if="step.mode === 'skyCosts'" />
       <section v-else class="wip panel"><Bi :t="UI.wip" /></section>
     </template>
 

@@ -3,7 +3,7 @@
 // 标注（特征时刻、水平参考线、时间段、阴影、特征点）在游标走到那一刻之后才出现
 import { computed, useId } from 'vue'
 import { minus } from '../app/format'
-import type { Series } from '../devices/power-diode/dynWaves'
+import { seriesAt, type Series } from '../devices/power-diode/dynWaves'
 
 export interface Mark { t: number; label: string }
 export interface HLine { y: number; ch: 'i' | 'u'; label: string; cls?: string }
@@ -75,14 +75,7 @@ const cur = computed(() => (props.t === null ? props.tMax : props.t))
 const reached = (t: number) => cur.value >= t - 1e-12
 
 /** 第 si 条波形在 t 处的值（线性插值） */
-function at(t: number, ch: 'i' | 'u', si = 0) {
-  const s = props.series[si].s
-  const a = ch === 'i' ? s.i : s.u
-  let k = s.t.findIndex((x) => x >= t)
-  if (k <= 0) return a[Math.max(0, k)]
-  const f = (t - s.t[k - 1]) / (s.t[k] - s.t[k - 1])
-  return a[k - 1] + (a[k] - a[k - 1]) * f
-}
+const at = (t: number, ch: 'i' | 'u', si = 0) => seriesAt(props.series[si].s, ch, t)
 const now = computed(() => (props.t === null ? null : { i: at(props.t, 'i'), u: at(props.t, 'u') }))
 
 /** 硬恢复的尖峰：电压低于 overshoot 线的部分 */
