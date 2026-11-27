@@ -27,10 +27,13 @@ describe('PiN 粒子仿真（第 0 章 PnSim 的子类）', { timeout: 30000 }, 
     const sim = new PinSim()
     run(sim, 10)
     sim.resetCounters()
-    const m = mean(sim, 30)
+    // N⁻ 区只有 BASE = 12 个电子，平均时间要够长：30 s 平均时 60 次实测偏离 BASE −0.11 ± 0.60（约 1% 超出 1.5）。
+    // 平衡值是施主数减去耗尽层裸露的 base − exposed ≈ 11.72；120 s 平均时 40 次实测偏离 BASE −0.24 ± 0.12，
+    // 即偏离平衡值约 +0.04 ± 0.12
+    const m = mean(sim, 120)
     expect(Math.abs(m.eK - PIN_SIM.HEAVY)).toBeLessThan(3)
     expect(Math.abs(m.hP - PIN_SIM.HEAVY)).toBeLessThan(3)
-    expect(Math.abs(m.eN - PIN_SIM.BASE)).toBeLessThan(1.5)
+    expect(Math.abs(m.eN - (sim.base - sim.exposed))).toBeLessThan(0.5)
     expect(m.hN).toBeLessThan(0.1)
     expect(Math.abs(sim.counts.outA)).toBeLessThan(8)
   })
@@ -44,13 +47,15 @@ describe('PiN 粒子仿真（第 0 章 PnSim 的子类）', { timeout: 30000 }, 
     const acc = new Float64Array(BINS)
     const tmp = new Float64Array(BINS)
     let n = 0
-    run(sim, 120, () => {
+    run(sim, 480, () => {
       sim.holeProfile(BINS, tmp)
       for (let k = 0; k < BINS; k++) acc[k] += tmp[k]
       n++
     })
     const st = forward(30 / PIN.A, { n: 801 })
-    // 每列只有十几个粒子，统计涨落可达 ±15 %（相关时间很长），所以看各列误差的平均与最大值
+    // 每列只有十几个粒子，相关时间很长，所以平均 480 s，看各列误差的平均与最大值。
+    // 平均 120 s 时紧挨 N⁺ 的最后一列单次标准差 0.13（48 次中 1 次超 0.3、2 次各列平均超 0.1）；
+    // 480 s 时 40 次实测各列标准差 ≤ 0.05、最大误差 0.10，各列平均 0.027 ± 0.007
     let sum = 0
     for (let k = 0; k < BINS; k++) {
       let m = 0
@@ -65,7 +70,7 @@ describe('PiN 粒子仿真（第 0 章 PnSim 的子类）', { timeout: 30000 }, 
       expect(err).toBeLessThan(0.3)
     }
     expect(sum).toBeLessThan(0.1)
-  })
+  }, 120000) // 约 10 s，机器忙时翻倍
 
   it('正偏：从零偏开始空穴越过压低的结注入 N⁻；电中性（N⁻ 电子 ≈ 施主 + 空穴），A 端流出与 K 端流入相等', () => {
     const sim = new PinSim()

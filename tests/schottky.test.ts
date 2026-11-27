@@ -95,7 +95,8 @@ describe('1.6 粒子舞台（第 0 章 PnSim 的子类，只有电子）', { tim
     expect(s.counts.inK).toBe(0)
     expect(b.k).toBe(a.k)
     expect(b.m - a.m).toBe(a.n - b.n)
-    expect(b.m - a.m).toBeGreaterThan(2)
+    // 3 s 内金属多出的电子 400 次实测为 2–6 个（出现过 1 次 2 个）
+    expect(b.m - a.m).toBeGreaterThan(1)
     s.setBias({ mode: 'reverse', urev: 200, current: 0, tC: 150 })
     run(s, 10)
     expect(s.emitted).toBeGreaterThan(0)

@@ -12,7 +12,7 @@
 //  - "重新接触"：结形成的过程。N⁻ 靠近界面的电子流进金属，留下 ⊕，势垒随之建立。
 //  - 正偏：N⁻ 区的电子整体向金属漂移（速度示意）；势垒按模型的势垒压降前馈，再按实测的过界面电子流修正。
 //  - 反偏的漏电流：金属翻过来的电子数按真实漏电流的 LEAK_EXP 次方压缩（真实值跨 4 个数量级，示意），温度、电压都会改变它。
-import { gauss, poisson } from './particlePool'
+import { gauss, poisson, reflectAt } from './particlePool'
 import { PnSim, type DopedRegion, type Kind } from './pnSim'
 import { SKY, builtInSky, depletionSky, forwardSky, interfaceField, reverseSky } from './schottky'
 
@@ -347,9 +347,9 @@ export class SkySim extends PnSim {
   /** 金属里的电子撞到界面被弹回（翻过 φ_B 的另按发射速率放进 N⁻）；N⁻ 的电子到达界面就进入金属 */
   protected wall(kind: Kind, x0: number, x: number) {
     if (kind !== 0) return null
-    if (x0 < XM && x >= XM) return 2 * XM - x
+    if (x0 < XM && x >= XM) return reflectAt(XM, x0, x)
     if (x0 >= XM && x < XM) this.crossed++
-    if (this.forming && x0 < XK !== x < XK) return 2 * XK - x
+    if (this.forming && x0 < XK !== x < XK) return reflectAt(XK, x0, x)
     return null
   }
 

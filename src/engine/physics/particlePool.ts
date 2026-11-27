@@ -47,6 +47,17 @@ export class Pool {
   }
 }
 
+/**
+ * 粒子从 x0 一侧越过界面 b 走到 x，在 b 处镜面反射回 x0 一侧，返回反射后的坐标。
+ * 坐标存在 Float32 里：2b − x 离界面不到 Float32 精度时会舍入到界面另一侧，粒子就"漏"过了墙，
+ * 这时改放在 x0 一侧紧挨界面处（1e-6，远小于一步的位移）
+ */
+export function reflectAt(b: number, x0: number, x: number): number {
+  const r = 2 * b - x
+  if (x0 < b) return Math.fround(r) < b ? r : b - 1e-6
+  return Math.fround(r) >= b ? r : b + 1e-6
+}
+
 let spare: number | null = null
 /** 标准正态分布（Box–Muller，成对生成） */
 export function gauss(): number {
@@ -61,6 +72,14 @@ export function gauss(): number {
   const r = Math.sqrt(-2 * Math.log(u))
   spare = r * Math.sin(2 * Math.PI * v)
   return r * Math.cos(2 * Math.PI * v)
+}
+
+/**
+ * 从壁面射出的粒子的法向速度（单位 v_th，取正）：通量加权的麦克斯韦分布 f(v) ∝ v·e^{−v²/2}（瑞利分布）。
+ * 单位时间穿过壁面的粒子里快的多、慢的少，所以不是半个正态分布 |gauss()|
+ */
+export function wallSpeed(): number {
+  return Math.sqrt(-2 * Math.log(1 - Math.random()))
 }
 
 /** 泊松抽样（均值很小，逐项累乘即可） */

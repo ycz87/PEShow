@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { PnBundle } from '../src/engine/physics/pnBundle'
 import { HOLE_D, PnSim } from '../src/engine/physics/pnSim'
-import { J_REF, PN, bands, depletionWidth, diodeI, diodeV, junctionAt, junctionV, potential, shockley, stageV, type Junction } from '../src/engine/physics/pn'
+import { J_REF, PN, bands, barrier, depletionWidth, diodeI, diodeV, junctionAt, junctionV, potential, shockley, stageV, type Junction } from '../src/engine/physics/pn'
 
 interface RunResult {
   I: number
@@ -148,7 +148,9 @@ describe('结温', () => {
 })
 
 describe('粒子仿真与理论趋势一致', () => {
-  const r0 = run(0)
+  // 零偏净电流只是涨落：30 s 平均时单次标准差约 0.25（80 次中 2 次超过下面 5% 正向电流 ≈ 0.66 的界限），
+  // 90 s 平均时 48 次实测 −0.02 ± 0.13（最大 0.31）
+  const r0 = run(0, 90)
   const rf = run(0.6)
   const rr = run(-2)
   // 反向电流很小，计数噪声大，跑久一点再比
@@ -232,9 +234,59 @@ describe('欧姆接触与平均定向速度', () => {
       }
       sim.events.length = 0
     }
+    // 每次约 127 次吸收；192 次实测 发射/吸收 = 1.00（单次标准差 0.084，范围 0.76–1.25），±0.4 约 4.7 倍标准差。
+    // 单次涨落太大，测不出 8% 的系统偏差（发射速度取半个正态分布时约 0.92），那由下一个测试直接检查
     expect(absorbed).toBeGreaterThan(50)
     expect(emitted / absorbed).toBeGreaterThan(0.6)
     expect(emitted / absorbed).toBeLessThan(1.4)
+  }, 60000) // 约 5 s，正好在 vitest 默认的 5 s 超时附近，机器忙时会超时
+
+  it('电极发射的少子：法向速度按通量加权（瑞利分布，平均 √(π/2)·v_th），离电极不超过一个子步的位移', () => {
+    // 只调 sources（粒子不动），直接看刚发射出来的少子
+    class Probe extends PnSim {
+      emit(dt: number) {
+        this.sources(dt, barrier(0, 1, this.j), this.w)
+      }
+    }
+    const sim = new Probe(900, 0.45)
+    const dt = 1 / 90
+    const fresh: { P: typeof sim.electrons; uid: number; atA: boolean }[] = []
+    for (let k = 0; k < 600 * 90; k++) {
+      sim.emit(dt)
+      for (const e of sim.events) {
+        if (e.kind !== 'contact' || (e.side === 'A') !== (e.who === 0)) continue
+        fresh.push({ P: e.who === 0 ? sim.electrons : sim.holes, uid: e.uid, atA: e.side === 'A' })
+      }
+      sim.events.length = 0
+    }
+    let s1 = 0
+    let s2 = 0
+    const u = { A: [0, 0], K: [0, 0] }
+    for (const { P, uid, atA } of fresh) {
+      const i = P.find(uid)
+      const v = (atA ? P.vx[i] : -P.vx[i]) / sim.vth
+      const d = atA ? P.x[i] : 1 - P.x[i]
+      expect(v).toBeGreaterThan(0)
+      expect(d).toBeGreaterThanOrEqual(0)
+      expect(d).toBeLessThanOrEqual(v * sim.vth * dt + 1e-6)
+      s1 += v
+      s2 += v * v
+      const side = u[atA ? 'A' : 'K']
+      side[0] += d / (v * sim.vth * dt)
+      side[1]++
+    }
+    // 两端合计约 500 个。瑞利分布：⟨v⟩ = √(π/2) ≈ 1.25、⟨v²⟩ = 2；半个正态分布则为 0.80、1。
+    // 每个 300 个时标准误约 0.04、0.12，界限约 4 倍标准误
+    expect(fresh.length).toBeGreaterThan(300)
+    expect(s1 / fresh.length).toBeGreaterThan(1.1)
+    expect(s1 / fresh.length).toBeLessThan(1.4)
+    expect(s2 / fresh.length).toBeGreaterThan(1.5)
+    expect(s2 / fresh.length).toBeLessThan(2.5)
+    // 离电极的距离在 0 到 v·dt 之间均匀：d/(v·dt) 平均 0.5（每端约 250 个，标准误约 0.02）
+    for (const [sum, n] of [u.A, u.K]) {
+      expect(sum / n).toBeGreaterThan(0.4)
+      expect(sum / n).toBeLessThan(0.6)
+    }
   })
 
   it('零偏时各区多子和耗尽层里的平均定向速度≈0；正偏时电子向 P、空穴向 N', () => {

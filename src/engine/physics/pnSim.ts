@@ -12,7 +12,7 @@
 //  - 反偏：耗尽层内 n、p ≪ n_i，产生远多于复合 → 产生电流；加上中性区少子滑下势垒 → 很小的饱和漏电流
 
 import { J_REF, PN, barrier, depletionWidth, fieldMag, profile, type Junction } from './pn'
-import { Pool, gauss, poisson } from './particlePool'
+import { Pool, gauss, poisson, wallSpeed } from './particlePool'
 
 export type Kind = 0 | 1 // 0 = 电子，1 = 空穴
 
@@ -258,7 +258,9 @@ export class PnSim {
 
   /**
    * 每个电极向内热发射少子的速率（个/秒）：电极处少子保持平衡浓度 n_c = n_i² / 多子浓度，
-   * 单向热流 = n_c · H · v_th / √(2π)（一维麦克斯韦分布向一侧的通量）
+   * 单向热流 = n_c · H · v_th / √(2π)（一维麦克斯韦分布向一侧的通量）。
+   * 这是"单位时间穿过壁面"的个数，射出的法向速度要按通量加权（wallSpeed），不能取半个正态分布：
+   * 后者慢的偏多，相当一部分刚射出就被热运动带回电极吸收，零偏时电极吸收的少子比发射的多约 8%
    */
   protected minorityEmission(B: number, w: number) {
     const ni = (this.niBin * BINS) / this.H
@@ -500,17 +502,20 @@ export class PnSim {
   /** 每个子步之后：电极热发射少子、外电路补充多子 */
   protected sources(dt: number, B: number, w: number) {
     const H = this.H
-    // 电极向半导体热发射少子：A 端导线送进一个电子；K 端导线抽走一个价电子 = 留下一个空穴
+    // 电极向半导体热发射少子：A 端导线送进一个电子；K 端导线抽走一个价电子 = 留下一个空穴。
+    // 这一子步里越过电极的粒子，到子步末尾离电极的距离在 0 到 v·dt 之间均匀分布
     const emit = this.minorityEmission(B, w) * dt
     for (let n = poisson(emit); n > 0; n--) {
       const y = Math.random() * H
-      const i = this.electrons.spawn(0.002, y, Math.abs(gauss()) * this.vth, gauss() * this.vth)
+      const v = wallSpeed() * this.vth
+      const i = this.electrons.spawn(Math.random() * v * dt, y, v, gauss() * this.vth)
       if (i < 0) break
       this.contact('A', 0, false, y, this.electrons.uid[i])
     }
     for (let n = poisson(emit); n > 0; n--) {
       const y = Math.random() * H
-      const i = this.holes.spawn(0.998, y, -Math.abs(gauss()) * this.vth, gauss() * this.vth)
+      const v = wallSpeed() * this.vth
+      const i = this.holes.spawn(1 - Math.random() * v * dt, y, -v, gauss() * this.vth)
       if (i < 0) break
       this.contact('K', 1, true, y, this.holes.uid[i])
     }
