@@ -50,10 +50,10 @@ describe('1.6 示例肖特基（200 V、0.3 cm²、φ_B = 0.75 eV）', () => {
     expect(offParamsSky(turnOffSky(SKY_OFF, 70e-9))).toBeNull()
     expect(offParamsSky(turnOffSky(SKY_OFF, 25e-9))).toBeNull()
     const ok = turnOffSky(SKY_OFF, T_SKY_OFF)
-    expect(ok.overBV || ok.punched).toBe(false)
+    expect(ok.overBV).toBe(false)
     expect(offParamsSky(over)).toBeNull()
     // 边界：恰好回到 0 算回零；没有负电流不算脉冲
-    const wave = (i: number[]) => ({ t: Float64Array.from(i, (_, k) => k), i: Float64Array.from(i), u: new Float64Array(i.length), overBV: false, punched: false })
+    const wave = (i: number[]) => ({ t: Float64Array.from(i, (_, k) => k), i: Float64Array.from(i), u: new Float64Array(i.length), overBV: false })
     expect(offParamsSky(wave([1, -1, 0]))?.Qc).toBeCloseTo(0.75, 6)
     expect(offParamsSky(wave([1, 0, 0, 1]))).toBeNull()
     expect(offParamsSky(wave([-1, -1, 1]))).toBeNull()

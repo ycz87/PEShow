@@ -28,6 +28,8 @@ export const PIN_LABELS: Record<keyof PinLabels, BiText> = {
 }
 
 /** 1.6 粒子舞台（前三步）的示意说明 */
+/** 1.7 前两步的 Si / SiC 对比舞台：共同的部分 + 各步的电场箭头说明 */
+const SIC_BASE = { zh: '与第 0 章同一套粒子，只有电子；两只器件同一把尺（每微米像素相同）。N⁻ 区施主个数之比取真实的电荷之比（SiC ≈ 8.3 倍），浓度之比也就是真实的约 83 倍；绝对数量、零偏耗尽层的宽度是示意。正偏时两边流过的电子一样多，电子漂移速度之比是真实的，绝对值示意。读数是模型算出的值（1200 V 理想设计，芯片 0.3 cm²）。', en: 'Same particles as chapter 0, electrons only; both devices on one ruler (same pixels per µm). The N⁻ donor counts keep the real charge ratio (SiC ≈ 8.3×), so the density ratio is the real ~83×; absolute counts and the zero-bias depletion width are illustrative. Under forward bias both pass the same electron flow; the drift-speed ratio is real, absolute speeds are not. Readouts are model values (ideal 1200 V designs, 0.3 cm² chips).' }
 const SKY_STAGE = { zh: '与第 0 章同一套粒子，只有电子。浓度压缩：金属、N⁺ 的电子约为 N⁻ 的 46 倍（真实金属约为 N⁻ 的 10⁷ 倍）；零偏的势垒区画宽了（真实只占 N⁻ 的约 5 %）；坎的高度、电子的速度、电场箭头的长短是示意，坎图的纵轴不按比例。反偏时从金属翻回 N⁻ 的电子按真实漏电流的 0.4 次方压缩（真实值跨 4 个数量级）。读数为示例肖特基的模型计算值（200 V、0.3 cm²、qφ_B = 0.75 eV、25 °C）。', en: 'Same particles as chapter 0, electrons only. Densities compressed: metal and N⁺ hold ~46× the N⁻ electrons (real metal ~10⁷× the N⁻ doping); the zero-bias barrier region is drawn wider (really ~5 % of N⁻); barrier height, speeds and field arrows are illustrative, and the barrier chart is not to scale. Electrons climbing back from the metal are compressed as leakage^0.4 (real values span 4 decades). Readouts come from the example Schottky model (200 V, 0.3 cm², qφ_B = 0.75 eV, 25 °C).' }
 
 export const UI = {
@@ -177,6 +179,16 @@ export const UI = {
     skyForward: SKY_STAGE,
     skyReverse: SKY_STAGE,
     skyCosts: { zh: '模型计算值（100 A/cm²、25 °C）：漂移区按平行平面击穿刚好等于耐压设计（Baliga 经验式），肖特基 = 坎上压降（qφ_B = 0.75 eV）+ 漂移区欧姆压降，PiN 用 1.1 的模型（同样的漂移区）。不计终端结构、衬底与封装电阻。两只真实器件按手册额定电流时的最大 U_F 标出（STPS60SM200C 为结温 25 °C，MBR40250 为壳温 25 °C，都是脉冲测试）；手册没有芯片面积，电流密度未知，只作位置参照。', en: 'Model (100 A/cm², 25 °C): drift region sized so plane-parallel breakdown equals the rating (Baliga fit); Schottky = barrier drop (qφ_B = 0.75 eV) + ohmic drift drop; PiN uses the 1.1 model with the same drift region. No termination, substrate or package resistance. The two real parts are plotted at their maximum U_F at rated current (STPS60SM200C at T_j = 25 °C, MBR40250 at T_C = 25 °C, both pulse tests); the datasheets give no chip area, so the current density is unknown. Position reference only.' },
+    sicField: {
+      zh: `${SIC_BASE.zh}电场箭头两边用同一个参照（2.5 MV/cm），太短时按最短长度画（低反压时两边看起来一样长），定量对比看下面的电场图。`,
+      en: `${SIC_BASE.en} Field arrows share one reference (2.5 MV/cm) with a minimum length (at low voltage both look alike); use the field chart below for numbers.`,
+    },
+    sicDrift: {
+      zh: `${SIC_BASE.zh}正偏时漂移区的箭头只示方向，长短按电子漂移速度示意（最长有上限）；定量比较看漂移区压降与厚度的读数。`,
+      en: `${SIC_BASE.en} Under forward bias the drift-region arrows show direction only, their length loosely following drift speed (capped); compare the drift drop and thickness readouts for numbers.`,
+    },
+    sicOff: { zh: '模型计算值：示例 PiN 用 1.4 的瞬态模型（结温改变寿命 τ ∝ T^1.8 与迁移率），示例 SiC 肖特基只算耗尽层电容的充电（另加 1 Ω 回路电阻让振荡衰减，示意）。两者的反向电荷积分终点不同，只作量级对比。STPSC10H12 是 10 A 的器件，它的电容电荷与 30 A 的示例对比时按电流放大 3 倍；STTH3012 本身就是 30 A。', en: 'Model values: the example PiN uses the 1.4 transient model (temperature changes lifetime τ ∝ T^1.8 and mobility); the example SiC Schottky only charges its depletion capacitance (plus 1 Ω loop resistance to damp ringing, illustrative). The reverse charges are integrated to different end points; compare orders of magnitude only. STPSC10H12 is a 10 A part; its capacitive charge is scaled ×3 to compare with the 30 A example; STTH3012 is itself 30 A.' },
+    sicTemp: { zh: '曲线为示例 SiC 肖特基的模型计算值：热电子发射（qφ_B = 1.2 eV）+ 漂移区与衬底的欧姆压降；衬底等的串联电阻是校准量（让 30 A、25 °C 等于 STPSC10H12 的典型值 1.35 V），随温度的变化按迁移率 ∝ T^−2.4 示意。不计 MPS 的 P⁺ 岛与自热。手册数值是典型值。', en: 'Curves are model values for the example SiC Schottky: thermionic emission (qφ_B = 1.2 eV) + drift and substrate ohmic drops; the substrate resistance is calibrated (30 A at 25 °C equals STPSC10H12’s typical 1.35 V) and scales with mobility ∝ T^−2.4 (illustrative). No P⁺ islands, no self-heating. Datasheet values are typical.' },
   },
   va: {
     title: { zh: 'V-A 曲线', en: 'V-A curve' },

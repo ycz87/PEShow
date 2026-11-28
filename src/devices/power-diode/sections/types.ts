@@ -43,6 +43,12 @@ export type { Formula, Line, Mood } from '../../common/content'
  * - skyForward：正向导通，只有电子
  * - skyReverse：导通 / 关断切换，与示例 PiN 的关断波形对比
  * - skyCosts：两个代价（漏电流大、耐压上不去）
+ *
+ * 1.7 的各步：
+ * - sicField：1200 V 的 Si 与 SiC 漂移区同一把尺并排（粒子舞台），反偏的电场三角形
+ * - sicDrift：同样两只正偏 30 A，单极型漂移区的压降
+ * - sicOff：手册测法下示例 SiC 肖特基与示例 PiN 的关断，结温滑块
+ * - sicTemp：正向压降的温度系数与 MPS 结构
  */
 export type PinMode =
   | 'apps' | 'dilemma' | 'structure' | 'reverse' | 'ohmic' | 'forward' | 'result'
@@ -51,6 +57,7 @@ export type PinMode =
   | 'dynOn' | 'dynOff' | 'dynDidt' | 'dynSoft'
   | 'fastTau' | 'fastCenters' | 'fastSoft' | 'fastClasses'
   | 'skyContact' | 'skyForward' | 'skyReverse' | 'skyCosts'
+  | 'sicField' | 'sicDrift' | 'sicOff' | 'sicTemp'
 
 /**
  * 舞台工具

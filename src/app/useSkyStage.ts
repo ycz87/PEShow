@@ -3,7 +3,7 @@
 import { ref, watch, type Ref } from 'vue'
 import { DENSITY } from './settings'
 import { useParticleStage } from './useParticleStage'
-import { SKY_SIM, SkySim, type SkySimBias } from '../engine/physics/skySim'
+import { SKY_GEO, SKY_SIM, SkySim, type SkyGeo, type SkySimBias } from '../engine/physics/skySim'
 
 /** 粒子数滑块 → 金属的电子个数：默认 360，其余各区按比例（0.25–2 倍，同 PiN 舞台） */
 const skyCount = (density: number) => Math.round(SKY_SIM.HEAVY * Math.min(2, Math.max(0.25, density / DENSITY.def)))
@@ -14,6 +14,8 @@ export interface SkyStageOpts {
   playing: Ref<boolean>
   speed: Ref<number>
   debugKey?: string
+  /** 器件与几何（默认 1.6 的示例硅肖特基）；N⁻ 画短了的，器件按同一把尺画短 */
+  geo?: SkyGeo
 }
 
 export function useSkyStage(o: SkyStageOpts) {
@@ -21,17 +23,23 @@ export function useSkyStage(o: SkyStageOpts) {
   const formation = ref(1)
   const forming = ref(false)
   const emitted = ref(0)
+  /** 金属–N⁻、N⁻N⁺ 界面的位置（仿真坐标，建好后不变） */
+  const xm = ref(SKY_SIM.XM)
+  const xk = ref(SKY_SIM.XK)
 
   const st = useParticleStage<SkySim>({
     host: o.host,
     playing: o.playing,
     speed: o.speed,
     debugKey: o.debugKey,
-    make: (n) => new SkySim(n),
+    make: (n) => new SkySim(n, o.geo ?? SKY_GEO),
     count: skyCount,
-    setup(_pr, s) {
+    setup(pr, s) {
       s.setBias(o.bias())
       s.reset()
+      pr.devSpan = s.span
+      xm.value = s.xm
+      xk.value = s.xk
     },
     sync: (s) => s.setBias(o.bias()),
     onPoll(s) {
@@ -63,5 +71,5 @@ export function useSkyStage(o: SkyStageOpts) {
     st.replay()
   }
 
-  return { ...st, formation, forming, emitted, contact, endContact }
+  return { ...st, formation, forming, emitted, xm, xk, contact, endContact }
 }

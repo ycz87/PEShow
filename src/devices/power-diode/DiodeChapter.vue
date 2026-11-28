@@ -28,6 +28,9 @@ import SkyDeviceStage from '../../components/SkyDeviceStage.vue'
 import SkyFwdTable from '../../components/SkyFwdTable.vue'
 import SkyOffCompare from '../../components/SkyOffCompare.vue'
 import SkyCosts from '../../components/SkyCosts.vue'
+import SicCompareStage from '../../components/SicCompareStage.vue'
+import SicOffCompare from '../../components/SicOffCompare.vue'
+import SicTemp from '../../components/SicTemp.vue'
 // 3D 舞台带着 Three.js，只在进入 1.2 的 3D 步骤时才加载
 const Diode3DStage = defineAsyncComponent(() => import('../../components/Diode3DStage.vue'))
 import PinVA from '../../components/PinVA.vue'
@@ -37,6 +40,7 @@ import { useSteps } from '../../app/useSteps'
 import { CHAPTER } from './sections'
 import { UI } from './sections/ui'
 import { UI_SKY } from './sections/uiSky'
+import { UI_SIC } from './sections/uiSic'
 import type { PinState, Step } from './sections/types'
 
 const s = reactive<PinState>({ urev: 600, current: 30 })
@@ -70,6 +74,10 @@ const conducting = computed(() => (onSky.value ? !!skyView.value && skyOn.value 
 
 /** 1.6 肖特基二极管：符号换成肖特基的；前三步共用一个粒子舞台（换步时连续运行） */
 const onSky = computed(() => secIdx.value === CHAPTER.sections.findIndex((x) => x.id === '1.6'))
+/** 1.7 SiC 肖特基二极管：也用肖特基的符号（不随舞台点亮）；前两步共用 Si / SiC 对比舞台（换步时连续运行） */
+const onSic = computed(() => secIdx.value === CHAPTER.sections.findIndex((x) => x.id === '1.7'))
+const SIC_VIEW = { sicField: 'field', sicDrift: 'drift' } as const
+const sicView = computed(() => SIC_VIEW[step.value.mode as keyof typeof SIC_VIEW])
 const SKY_VIEW = { skyContact: 'contact', skyForward: 'forward', skyReverse: 'reverse' } as const
 const skyView = computed(() => SKY_VIEW[step.value.mode as keyof typeof SKY_VIEW])
 /** 肖特基舞台此刻是否导通（第 3 步随"关断"按钮变化） */
@@ -105,7 +113,7 @@ const TEXT = {
     @go="go"
   >
     <template #symbol>
-      <SymbolCard :conducting="conducting" :note="onSky ? UI_SKY.symNote : TEXT.symNote" :schottky="onSky" />
+      <SymbolCard :conducting="conducting" :note="onSky ? UI_SKY.symNote : onSic ? UI_SIC.symNote : TEXT.symNote" :schottky="onSky || onSic" />
     </template>
 
     <template #stage>
@@ -136,6 +144,9 @@ const TEXT = {
         </template>
       </SkyDeviceStage>
       <SkyCosts v-else-if="step.mode === 'skyCosts'" />
+      <SicCompareStage v-else-if="sicView" ref="stage" :view="sicView" />
+      <SicOffCompare v-else-if="step.mode === 'sicOff'" />
+      <SicTemp v-else-if="step.mode === 'sicTemp'" />
       <section v-else class="wip panel"><Bi :t="UI.wip" /></section>
     </template>
 

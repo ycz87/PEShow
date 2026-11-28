@@ -12,9 +12,11 @@
 //  - "重新接触"：结形成的过程。N⁻ 靠近界面的电子流进金属，留下 ⊕，势垒随之建立。
 //  - 正偏：N⁻ 区的电子整体向金属漂移（速度示意）；势垒按模型的势垒压降前馈，再按实测的过界面电子流修正。
 //  - 反偏的漏电流：金属翻过来的电子数按真实漏电流的 LEAK_EXP 次方压缩（真实值跨 4 个数量级，示意），温度、电压都会改变它。
+//  - 器件与几何可换（SkyGeo）：1.7 用同一把尺画 1200 V 的 Si 与 SiC 漂移区，SiC 的 N⁻ 只有 Si 的 1/10 长，器件画得短（span），
+//    仿真坐标 0…1 对应器件全长，舞台上的长度、速度都按 span 换算，像素上与 1.6 的舞台一样。
 import { gauss, poisson, reflectAt } from './particlePool'
 import { PnSim, type DopedRegion, type Kind } from './pnSim'
-import { SKY, builtInSky, depletionSky, forwardSky, interfaceField, reverseSky } from './schottky'
+import { SKY, type SkyDevice } from './schottky'
 
 export type SkySimMode = 'eq' | 'forward' | 'reverse'
 
@@ -56,20 +58,27 @@ export const SKY_SIM = {
 /** 台阶反馈的比例、积分增益（同 PinSim） */
 const KP = 3
 const KI = 0.5
-const { XM, XK, RAMP, BMAX } = SKY_SIM
-const WN = XK - XM
-/** 零偏时真实耗尽层占 N⁻ 的比例 */
-const F0_REAL = depletionSky(0) / SKY.W
-/** 电场箭头的参照：额定电压时界面的电场 */
-const E_REF = interfaceField(SKY.BV)
-/** 漏电流速率的参照：200 V、25 °C */
-const IR_REF = reverseSky(SKY.BV)
+const { XM, XK, BMAX } = SKY_SIM
+/** 漏电流速率的参照（所有器件共用，才能互相比较）：1.6 的示例硅肖特基 200 V、25 °C */
+const IR_REF = SKY.reverse(SKY.BV)
 
-/** 真实耗尽层比例 → 舞台比例：零偏画成 F0，全耗尽仍为 1，中间线性拉伸；正偏按比例缩小 */
-function stageFrac(fReal: number) {
-  const F0 = SKY_SIM.F0
-  return fReal >= F0_REAL ? F0 + ((1 - F0) * (fReal - F0_REAL)) / (1 - F0_REAL) : (F0 * fReal) / F0_REAL
+/** 器件与舞台几何 */
+export interface SkyGeo {
+  /** 模型（势垒、耗尽层、正向压降、漏电流） */
+  dev: SkyDevice
+  /** N⁻ 区在舞台上的长度，相对 1.6 舞台的 N⁻（1 = 一样长） */
+  drift: number
+  /** 默认粒子数时 N⁻ 区的施主个数 */
+  base: number
+  /** 零偏时耗尽层在舞台上占 N⁻ 的比例 */
+  F0: number
+  /** 电场箭头的参照（V/cm）：界面电场等于它时箭头最长 */
+  eRef: number
+  /** N⁻ 区的底色深浅（金属为 1） */
+  level: number
 }
+
+export const SKY_GEO: SkyGeo = { dev: SKY, drift: 1, base: SKY_SIM.BASE, F0: SKY_SIM.F0, eRef: SKY.field(SKY.BV), level: 1 / 4 }
 
 /** 各区电子个数：金属、N⁻ 中性区（耗尽层以外）、N⁺ */
 export interface SkyCensus {
@@ -98,8 +107,31 @@ export class SkySim extends PnSim {
   emitted = 0
   private ready = false
 
-  constructor(perType = SKY_SIM.HEAVY, H = 0.5) {
+  readonly geo: SkyGeo
+  readonly dev: SkyDevice
+  /** 器件全长相对 1.6 舞台的比例（1.6 为 1） */
+  readonly span: number
+  /** 金属–N⁻ 界面、N⁻N⁺ 界面的位置与 N⁻ 宽度（仿真坐标） */
+  readonly xm: number
+  readonly xk: number
+  readonly wn: number
+  /** N⁻N⁺ 台阶的过渡宽度（仿真坐标） */
+  private readonly ramp: number
+  /** 零偏时真实耗尽层占 N⁻ 的比例 */
+  private readonly f0Real: number
+
+  constructor(perType = SKY_SIM.HEAVY, geo: SkyGeo = SKY_GEO, H = 0.5) {
     super(perType, H)
+    this.geo = geo
+    this.dev = geo.dev
+    this.span = XM + (XK - XM) * geo.drift + (1 - XK)
+    this.xm = XM / this.span
+    this.wn = ((XK - XM) * geo.drift) / this.span
+    this.xk = this.xm + this.wn
+    this.ramp = SKY_SIM.RAMP / this.span
+    this.f0Real = this.dev.depletion(0) / this.dev.W
+    // 热运动在像素上与 1.6 的舞台一样快
+    this.vth /= this.span
     this.ready = true
     this.setBias(this.bias)
     this.fdep = this.fdepGoal
@@ -110,24 +142,31 @@ export class SkySim extends PnSim {
   setBias(b: SkySimBias) {
     const modeChanged = b.mode !== this.bias.mode
     this.bias = { ...b }
-    const ubi = builtInSky()
-    let fReal = F0_REAL
+    const ubi = this.dev.ubi()
+    let fReal = this.f0Real
     this.bFF = SKY_SIM.BBI
     if (b.mode === 'forward') {
-      const ub = forwardSky(b.current).Ub
+      const ub = this.dev.forward(b.current).Ub
       this.bFF = SKY_SIM.BBI * Math.max(0, 1 - ub / ubi)
-      fReal = Math.sqrt(Math.max(0, ubi - ub) / ubi) * F0_REAL
+      fReal = Math.sqrt(Math.max(0, ubi - ub) / ubi) * this.f0Real
     } else if (b.mode === 'reverse') {
       this.bFF = Math.min(BMAX, (SKY_SIM.BBI * (ubi + b.urev)) / ubi)
-      fReal = depletionSky(b.urev) / SKY.W
+      fReal = this.dev.depletion(b.urev) / this.dev.W
     }
-    this.fdepGoal = stageFrac(fReal)
+    this.fdepGoal = this.stageFrac(fReal)
     this.bhlFF = Math.log(this.rhoM / this.rhoND)
     if (modeChanged) {
       this.bI = 0
       this.bhlI = this.bhlP = 0
       this.crossFlux = this.flux
     }
+  }
+
+  /** 真实耗尽层比例 → 舞台比例：零偏画成 F0，全耗尽仍为 1，中间线性拉伸；正偏按比例缩小 */
+  private stageFrac(fReal: number) {
+    const F0 = this.geo.F0
+    const f0 = this.f0Real
+    return fReal >= f0 ? F0 + ((1 - F0) * (fReal - f0)) / (1 - f0) : (F0 * fReal) / f0
   }
 
   /** 重新接触：粒子按"还没接触"重新布置（之后调用 reset），结在 FORM 秒内形成 */
@@ -151,20 +190,20 @@ export class SkySim extends PnSim {
 
   /** 金属、N⁺ 的电子线密度（个/舞台宽度） */
   private get rhoM() {
-    return this.target / XM
+    return this.target / this.xm
   }
 
   private get heavyK() {
-    return Math.round(this.rhoM * (1 - XK))
+    return Math.round(this.rhoM * (1 - this.xk))
   }
 
   /** N⁻ 区原有电子（= 施主）的个数 */
   get base() {
-    return (SKY_SIM.BASE * this.target) / SKY_SIM.HEAVY
+    return (this.geo.base * this.target) / SKY_SIM.HEAVY
   }
 
   private get rhoND() {
-    return this.base / WN
+    return this.base / this.wn
   }
 
   /** 耗尽层裸露的施主个数；金属里多出同样多的电子 */
@@ -180,13 +219,18 @@ export class SkySim extends PnSim {
     return this.base - this.exposed
   }
 
-  /** 正偏时 N⁻ 区电子的漂移速度与流过器件的电子流（个/秒） */
-  private get vF() {
-    return (SKY_SIM.VFWD * this.bias.current) / 30
+  /**
+   * 正偏时流过器件的电子流（个/秒）：同样的电流，各个器件的电子流一样多（按 1.6 舞台 30 A 时 N⁻ 区以 VFWD 漂移的电子流换算）；
+   * N⁻ 区的电子漂移速度 = 电子流 / 线密度，电子越少跑得越快
+   */
+  private get flux() {
+    if (this.bias.mode !== 'forward') return 0
+    const ref = ((SKY_SIM.BASE * this.target) / SKY_SIM.HEAVY / (XK - XM)) * SKY_SIM.VFWD
+    return (ref * this.bias.current) / 30
   }
 
-  private get flux() {
-    return this.bias.mode === 'forward' ? this.rhoND * this.vF : 0
+  private get vF() {
+    return this.flux / this.rhoND
   }
 
   /** 从 N⁻ 一侧看的势垒（kT） */
@@ -203,7 +247,7 @@ export class SkySim extends PnSim {
    * 反偏时按真实漏电流换算
    */
   get emission() {
-    if (this.bias.mode === 'reverse') return SKY_SIM.LEAK0 * (reverseSky(this.bias.urev, this.bias.tC) / IR_REF) ** SKY_SIM.LEAK_EXP
+    if (this.bias.mode === 'reverse') return SKY_SIM.LEAK0 * (this.dev.reverse(this.bias.urev, this.bias.tC) / IR_REF) ** SKY_SIM.LEAK_EXP
     return ((this.rhoND * this.vth * Math.exp(-SKY_SIM.BBI)) / Math.sqrt(2 * Math.PI)) * this.formation
   }
 
@@ -211,18 +255,18 @@ export class SkySim extends PnSim {
 
   get regions(): DopedRegion[] {
     return [
-      { x0: 0, x1: XM, kind: 'm', level: 1, ions: 0 },
-      { x0: XM, x1: XK, kind: 'n', level: 1 / 4, ions: Math.round(this.base) },
-      { x0: XK, x1: 1, kind: 'n', level: 4 },
+      { x0: 0, x1: this.xm, kind: 'm', level: 1, ions: 0 },
+      { x0: this.xm, x1: this.xk, kind: 'n', level: this.geo.level, ions: Math.round(this.base) },
+      { x0: this.xk, x1: 1, kind: 'n', level: 4 },
     ]
   }
 
   get depletion(): [number, number] {
-    return [XM, XM + this.fdep * WN]
+    return [this.xm, this.xm + this.fdep * this.wn]
   }
 
   get w() {
-    return this.fdep * WN
+    return this.fdep * this.wn
   }
 
   get biasSign() {
@@ -232,27 +276,29 @@ export class SkySim extends PnSim {
 
   /** 正偏时 N⁻ 中性区也有电场（漂移区的欧姆压降），箭头画满 N⁻ */
   get fieldSpan(): [number, number] {
-    return this.bias.mode === 'forward' ? [XM, XK] : this.depletion
+    return this.bias.mode === 'forward' ? [this.xm, this.xk] : this.depletion
   }
 
   /**
    * 耗尽层：电场由 N⁻ 的 ⊕ 指向金属（−x），界面处最强，以额定电压时的界面电场为 1；
-   * 正偏时 N⁻ 中性区的电场指向阴极（+x），长度示意
+   * 正偏时 N⁻ 中性区的电场指向阴极（+x），长度按电子的漂移速度示意（1.6 舞台 30 A 时为 0.25，最长 1）
    */
   fieldRel(x: number) {
+    const { xm, xk } = this
     const [, dr] = this.depletion
-    if (x > XM && x < dr) {
+    if (x > xm && x < dr) {
       const m = this.bias.mode
-      const E1 = m === 'reverse' ? interfaceField(this.bias.urev) : interfaceField(0) * (m === 'forward' ? 0.3 : 1)
-      return (-Math.max(0.12, E1 / E_REF) * this.formation * (dr - x)) / (dr - XM)
+      const E1 = m === 'reverse' ? this.dev.field(this.bias.urev) : this.dev.field(0) * (m === 'forward' ? 0.3 : 1)
+      return (-Math.max(0.12, Math.min(1, E1 / this.geo.eRef)) * this.formation * (dr - x)) / (dr - xm)
     }
-    if (this.bias.mode === 'forward' && x >= dr && x < XK) return (0.25 * this.bias.current) / 30
+    if (this.bias.mode === 'forward' && x >= dr && x < xk) return Math.min(1, (0.25 * this.vF * this.span) / SKY_SIM.VFWD)
     return 0
   }
 
   get drawTarget() {
     // 与 PinSim 相同：粒子大小按重掺杂区（这里是金属）的密度定
-    return (900 * this.target) / XM / 1800
+    // 器件画短了（span < 1）要按 span^2.5 补回，粒子半径才与 1.6 的舞台一样（同 PinSim）
+    return ((900 * this.target) / XM / 1800) * this.span ** 2.5
   }
 
   get majorityPerBin() {
@@ -262,15 +308,18 @@ export class SkySim extends PnSim {
   // ───────────── 初始布置 ─────────────
 
   protected get capacity() {
-    return Math.round(this.target / XM + (120 * this.target) / SKY_SIM.HEAVY)
+    // 父类构造时 geo 还没设好，先给一个够用的值（随后 reset 按实际几何重建）
+    if (!this.ready) return Math.round(this.target * 8)
+    return Math.round(this.target / XM + (120 * this.target) / SKY_SIM.HEAVY + 2 * this.base)
   }
 
   protected populate() {
     if (!this.ready) return
-    const dr = XM + this.fdep * WN
-    for (let i = 0; i < this.targetM; i++) this.spawnAt(0, Math.random() * XM)
-    for (let i = 0; i < this.heavyK; i++) this.spawnAt(0, XK + Math.random() * (1 - XK))
-    for (let i = 0; i < Math.round(this.targetEN); i++) this.spawnAt(0, dr + Math.random() * (XK - dr))
+    const { xm, xk } = this
+    const dr = xm + this.fdep * this.wn
+    for (let i = 0; i < this.targetM; i++) this.spawnAt(0, Math.random() * xm)
+    for (let i = 0; i < this.heavyK; i++) this.spawnAt(0, xk + Math.random() * (1 - xk))
+    for (let i = 0; i < Math.round(this.targetEN); i++) this.spawnAt(0, dr + Math.random() * (xk - dr))
   }
 
   /** 没有空穴：不复合，也不产生（N⁻ 区的 n_i²/N_D 极小） */
@@ -278,8 +327,18 @@ export class SkySim extends PnSim {
 
   // ───────────── 每步 ─────────────
 
+  /**
+   * 器件画短了（span < 1）时热速度按 1/span 放大，一个子步走的距离相对势垒区变长：按 1/span 再细分时间步，
+   * 免得电子一步就跨过很薄的势垒区
+   */
   step(dtTotal: number) {
+    // 先按 1/20 s 限制一帧的总时间（同 PnSim），再细分：几个不同 span 的舞台同屏时时钟一致
     const dt = Math.min(dtTotal, 1 / 20)
+    const n = Math.max(1, Math.round(1 / this.span))
+    for (let k = 0; k < n; k++) this.stepOnce(dt / n)
+  }
+
+  private stepOnce(dt: number) {
     if (this.formation < 1) this.formation = Math.min(1, this.formation + dt / SKY_SIM.FORM)
     else if (this.contacting && Math.abs(this.fdep - this.fdepGoal) < 0.01) this.contacting = false
     this.fdep += (this.fdepGoal * this.formation - this.fdep) * Math.min(1, dt * 2)
@@ -289,7 +348,7 @@ export class SkySim extends PnSim {
     const errE = this.forming ? 0 : (this.census.eN - eT) / Math.max(3, eT)
     this.bhlP = KP * errE
     this.bhlI = Math.max(-3, Math.min(3, this.bhlI + KI * dt * errE))
-    super.step(dtTotal)
+    super.step(dt)
     this.crossFlux += (this.crossed / dt - this.crossFlux) * (dt / 3)
     this.crossed = 0
     // 正偏：过界面的电子流比漂移流多就加高势垒
@@ -309,12 +368,13 @@ export class SkySim extends PnSim {
     c.eM = c.eN = c.eK = 0
     const E = this.electrons
     // 形成过程中整个 N⁻ 一起算（多出来的电子还在耗尽层里）；之后只算中性区，正在穿过耗尽层的（漏电流）不算
-    const dr = this.forming ? XM : this.depletion[1]
+    const { xm, xk } = this
+    const dr = this.forming ? xm : this.depletion[1]
     for (let i = 0; i < E.cap; i++) {
       if (!E.alive[i]) continue
       const x = E.x[i]
-      if (x < XM) c.eM++
-      else if (x >= XK) c.eK++
+      if (x < xm) c.eM++
+      else if (x >= xk) c.eK++
       else if (x >= dr) c.eN++
     }
   }
@@ -323,23 +383,24 @@ export class SkySim extends PnSim {
     if (kind !== 0) return 0
     const vth2 = this.vth * this.vth
     const g = this.gamma
+    const { xm, xk, ramp } = this
     const [, dr] = this.depletion
     let a = 0
     // N⁻N⁺ 台阶：电子在 N⁻ 一侧势能高 bhl，被推向 N⁺
-    if (x > XK && x < XK + RAMP) a += (vth2 * this.bhl) / RAMP
-    if (x > XM && x < dr) {
+    if (x > xk && x < xk + ramp) a += (vth2 * this.bhl) / ramp
+    if (x > xm && x < dr) {
       // 结正在形成：耗尽层里多出来的电子流进金属，留下 ⊕
       if (this.forming && this.census.eN > this.targetEN) a -= g * 0.6
       // 反偏：耗尽层的强电场把电子扫向 N⁺，界面处最快（速度示意，同 PinSim）
-      else if (this.bias.mode === 'reverse') a += g * SKY_SIM.VDEP * (0.15 + 0.85 * (1 - (x - XM) / (dr - XM)))
+      else if (this.bias.mode === 'reverse') a += ((g * SKY_SIM.VDEP) / this.span) * (0.15 + 0.85 * (1 - (x - xm) / (dr - xm)))
       // 零偏、正偏：势能 U = B(1 − ξ)²（kT），电子被推离界面
-      else a += (vth2 * 2 * this.barrierKT * (1 - (x - XM) / (dr - XM))) / (dr - XM)
+      else a += (vth2 * 2 * this.barrierKT * (1 - (x - xm) / (dr - xm))) / (dr - xm)
     }
     const F = this.flux
     if (F > 0) {
       // 正偏：N⁻ 中性区的电子按 v_F 漂向金属；金属、N⁺ 的电子海洋按各自的密度把电流送走
-      if (x >= dr && x < XK) a -= g * this.vF
-      else if (x < XM || x > XK + RAMP) a -= g * (F / this.rhoM)
+      if (x >= dr && x < xk) a -= g * this.vF
+      else if (x < xm || x > xk + ramp) a -= g * (F / this.rhoM)
     }
     return a
   }
@@ -347,9 +408,10 @@ export class SkySim extends PnSim {
   /** 金属里的电子撞到界面被弹回（翻过 φ_B 的另按发射速率放进 N⁻）；N⁻ 的电子到达界面就进入金属 */
   protected wall(kind: Kind, x0: number, x: number) {
     if (kind !== 0) return null
-    if (x0 < XM && x >= XM) return reflectAt(XM, x0, x)
-    if (x0 >= XM && x < XM) this.crossed++
-    if (this.forming && x0 < XK !== x < XK) return reflectAt(XK, x0, x)
+    const { xm, xk } = this
+    if (x0 < xm && x >= xm) return reflectAt(xm, x0, x)
+    if (x0 >= xm && x < xm) this.crossed++
+    if (this.forming && x0 < xk !== x < xk) return reflectAt(xk, x0, x)
     return null
   }
 
@@ -373,9 +435,10 @@ export class SkySim extends PnSim {
   private emitOne() {
     const E = this.electrons
     let best = -1
-    for (let i = 0; i < E.cap; i++) if (E.alive[i] && E.x[i] < XM && (best < 0 || E.x[i] > E.x[best])) best = i
+    const { xm } = this
+    for (let i = 0; i < E.cap; i++) if (E.alive[i] && E.x[i] < xm && (best < 0 || E.x[i] > E.x[best])) best = i
     if (best < 0) return
-    E.x[best] = XM + 0.003
+    E.x[best] = xm + 0.003
     E.vx[best] = this.vth * (1 + Math.abs(gauss()))
     this.crossed--
     this.emitted++
