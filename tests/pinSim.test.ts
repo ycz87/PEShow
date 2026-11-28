@@ -91,17 +91,23 @@ describe('PiN 粒子仿真（第 0 章 PnSim 的子类）', { timeout: 30000 }, 
   it('电流越大，N⁻ 区里的粒子越多（weight 不随电流变）；拖动电流后 2 s 内就跟上', () => {
     const sim = new PinSim()
     sim.setBias({ mode: 'forward', urev: 0, current: 10 })
-    run(sim, 10)
+    run(sim, 9)
     const w = sim.weight
-    const n10 = sim.census.hN
+    // 10 A 时的个数取最后 1 s 的平均（单帧快照涨落约 8%）
+    const n10 = mean(sim, 1).hN
     sim.setBias({ mode: 'forward', urev: 0, current: 90 })
     expect(sim.weight).toBe(w)
     run(sim, 2)
     const n90 = sim.census.hN
-    expect(n90).toBeGreaterThan(n10 * 5)
+    // 300 次实测 n90 / n10 = 8.7 ± 0.6（最小 6.9）
+    expect(n90).toBeGreaterThan(n10 * 6)
     sim.setBias({ mode: 'forward', urev: 0, current: 10 })
     run(sim, 2)
-    expect(sim.census.hN).toBeLessThan(n10 * 1.5)
+    // 跟上 = 拖回 10 A 后 2 s，90 A 多出来的空穴剩下不到 ±10%（也不能掉过头）。
+    // 300 次实测剩下 1.0% ± 1.4%（−2.9%…7.1%，尾巴比正态重）。原来用 "< 1.5 倍 10 A 快照" 判断，约 600 次失败 1 次
+    const left = (sim.census.hN - n10) / (n90 - n10)
+    expect(left).toBeLessThan(0.1)
+    expect(left).toBeGreaterThan(-0.1)
   })
 
   it('等离子体与 P⁺ 的浓度比：舞台上画的比真实的大几十倍，只在正偏时有值', () => {
