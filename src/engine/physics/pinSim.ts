@@ -22,6 +22,8 @@
 //    舞台的长度比例（像素/µm）和每个电子代表的浓度都与示例 PiN 相同，所以 N 区的长度、电子个数都按真实比例，
 //    器件短的就画得短（仿真坐标 0…1 对应器件全长，长度单位换算见 span）。
 //    反向电压超过击穿电压时进入雪崩（产生速率大增，示意）。
+//    N 区右端就是阴极（欧姆接触），走到那里的空穴被吸收，没有 N⁻N⁺ 界面那堵"墙"。
+//    只用于零偏、反偏和只算欧姆电阻：正偏的电场与空穴分布取自 PiN 模型（阴极一侧是 N⁺、空穴电流为零），对它不成立。
 import { poisson, reflectAt } from './particlePool'
 import { BINS, PnSim, type DopedRegion, type Kind } from './pnSim'
 import { MAT_REF, NA_PLUS, PIN, builtIn, bvParallel, criticalField, forward, munDoped, reverseField } from './pin'
@@ -522,10 +524,13 @@ export class PinSim extends PnSim {
     return 0
   }
 
-  /** 理想发射极：空穴穿不过 N⁻N⁺ 界面；电子穿不过 P⁺N⁻ 结（只算欧姆电阻的假想情形除外） */
+  /**
+   * 理想发射极：空穴穿不过 N⁻N⁺ 界面；电子穿不过 P⁺N⁻ 结（只算欧姆电阻的假想情形除外）。
+   * 普通 PN 结没有 N⁺，N 区右端就是阴极（xk = 1）：空穴走到那里是到达欧姆接触、被吸收，不能在这里反射
+   */
   protected wall(kind: Kind, x0: number, x: number) {
     if (kind === 0 && x0 >= this.xa !== x >= this.xa) this.crossed += x < this.xa ? 1 : -1
-    if (kind === 1 && x0 < this.xk !== x < this.xk) return reflectAt(this.xk, x0, x)
+    if (kind === 1 && !this.plain && x0 < this.xk !== x < this.xk) return reflectAt(this.xk, x0, x)
     if (kind === 0 && this.bias.mode !== 'ohmic' && x0 < this.xa !== x < this.xa) return reflectAt(this.xa, x0, x)
     return null
   }

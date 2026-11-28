@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { PinSim, PIN_SIM } from '../src/engine/physics/pinSim'
 import { PIN, builtIn, forward, reverseField, wAtBV } from '../src/engine/physics/pin'
+import type { Kind } from '../src/engine/physics/pnSim'
 
 /** 推进 seconds 并返回各区个数的时间平均 */
 function mean(sim: PinSim, seconds: number) {
@@ -205,6 +206,51 @@ describe('1.1-2 普通 PN 结的两难：浓而短（10¹⁵、20 µm）与淡�
     run(d, 10)
     expect(d.counts.outA).toBeLessThan(-100)
     expect(d.counts.inK).toBeLessThan(-100)
+  })
+
+  it('N 区直接接阴极：走到阴极的空穴被欧姆接触吸收（示例 PiN 的空穴则被 N⁻N⁺ 界面挡回）', () => {
+    /** 在阴极（或 N⁻N⁺ 界面）左边放空穴，按 uid 只跟踪放进去的这些（背景热产生的不算） */
+    class Holes extends PinSim {
+      mine = new Set<number>()
+      absorbed = new Set<number>()
+      /** 放进去的空穴在 K 端被吸收的个数；其中不合规矩的次数：方向不对（out）、counts.inK 不是 +1、
+       *  空穴还活着（没被吸收）、同一个空穴被记了两次 */
+      atK = 0
+      bad = 0
+      inject(n: number, x: number) {
+        for (let i = 0; i < n; i++) this.mine.add(this.holes.uid[this.spawnAt(1, x)])
+      }
+      protected contact(side: 'A' | 'K', who: Kind, out: boolean, y: number, uid: number) {
+        const k0 = this.counts.inK
+        super.contact(side, who, out, y, uid)
+        if (side !== 'K' || who !== 1 || !this.mine.has(uid)) return
+        this.atK++
+        // 空穴到达 K：导线送进一个电子把它填掉，K 端流入 +1
+        if (out || this.counts.inK - k0 !== 1 || this.holes.find(uid) !== -1 || this.absorbed.has(uid)) this.bad++
+        this.absorbed.add(uid)
+      }
+      /** 放进去的空穴里还活着、位于 xk 右边的个数 */
+      past() {
+        let n = 0
+        for (let i = 0; i < this.holes.cap; i++) if (this.holes.alive[i] && this.mine.has(this.holes.uid[i]) && this.holes.x[i] > this.xk) n++
+        return n
+      }
+    }
+    const N = 40
+    const d = new Holes(DENSE, PIN_SIM.HEAVY, true)
+    run(d, 3)
+    d.inject(N, d.xk - 0.02)
+    run(d, 2)
+    // 30 次实测 2 s 内到达阴极 26.5 ± 3.2 个（最少 19；其余复合或向左扩散）；空穴在阴极反射时恒为 0
+    expect(d.atK).toBeGreaterThanOrEqual(10)
+    expect(d.bad).toBe(0)
+    const p = new Holes(LIGHT, PIN_SIM.HEAVY, false)
+    run(p, 3)
+    p.inject(N, p.xk - 0.02)
+    let past = 0
+    run(p, 2, () => (past += p.past()))
+    expect(p.atK).toBe(0)
+    expect(past).toBe(0)
   })
 
   it('同样的电流：浓的电子多、跑得慢，淡的电子少、跑得快，两端计数一样快', () => {
