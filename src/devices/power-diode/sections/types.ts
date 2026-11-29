@@ -49,6 +49,13 @@ export type { Formula, Line, Mood } from '../../common/content'
  * - sicDrift：同样两只正偏 30 A，单极型漂移区的压降
  * - sicOff：手册测法下示例 SiC 肖特基与示例 PiN 的关断，结温滑块
  * - sicTemp：正向压降的温度系数与 MPS 结构
+ *
+ * 1.8 的各步（手册数值与估算，不用粒子舞台）：
+ * - dsLayout：STTH3012 手册的版面（按结构重排），点击区块回顾对应小节
+ * - dsTraps：读手册的三个要点（典型 / 最大、测试条件、表格与曲线不一致）
+ * - dsRating：选耐压（母线电压滑块）与选电流（幅值、导通比例滑块）
+ * - dsLoss：损耗与结温，STTH3012 与 STPSC20H12 对比，开关频率滑块
+ * - dsChoose：按频率 × 电压选类型，选型原则
  */
 export type PinMode =
   | 'apps' | 'dilemma' | 'structure' | 'reverse' | 'ohmic' | 'forward' | 'result'
@@ -58,6 +65,7 @@ export type PinMode =
   | 'fastTau' | 'fastCenters' | 'fastSoft' | 'fastClasses'
   | 'skyContact' | 'skyForward' | 'skyReverse' | 'skyCosts'
   | 'sicField' | 'sicDrift' | 'sicOff' | 'sicTemp'
+  | 'dsLayout' | 'dsTraps' | 'dsRating' | 'dsLoss' | 'dsChoose'
 
 /**
  * 舞台工具

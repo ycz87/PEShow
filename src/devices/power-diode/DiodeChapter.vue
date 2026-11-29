@@ -31,6 +31,11 @@ import SkyCosts from '../../components/SkyCosts.vue'
 import SicCompareStage from '../../components/SicCompareStage.vue'
 import SicOffCompare from '../../components/SicOffCompare.vue'
 import SicTemp from '../../components/SicTemp.vue'
+import DsLayout from '../../components/DsLayout.vue'
+import DsTraps from '../../components/DsTraps.vue'
+import DsRating from '../../components/DsRating.vue'
+import DsLoss from '../../components/DsLoss.vue'
+import DsChoose from '../../components/DsChoose.vue'
 // 3D 舞台带着 Three.js，只在进入 1.2 的 3D 步骤时才加载
 const Diode3DStage = defineAsyncComponent(() => import('../../components/Diode3DStage.vue'))
 import PinVA from '../../components/PinVA.vue'
@@ -147,6 +152,11 @@ const TEXT = {
       <SicCompareStage v-else-if="sicView" ref="stage" :view="sicView" />
       <SicOffCompare v-else-if="step.mode === 'sicOff'" />
       <SicTemp v-else-if="step.mode === 'sicTemp'" />
+      <DsLayout v-else-if="step.mode === 'dsLayout'" @go="go" />
+      <DsTraps v-else-if="step.mode === 'dsTraps'" />
+      <DsRating v-else-if="step.mode === 'dsRating'" />
+      <DsLoss v-else-if="step.mode === 'dsLoss'" />
+      <DsChoose v-else-if="step.mode === 'dsChoose'" />
       <section v-else class="wip panel"><Bi :t="UI.wip" /></section>
     </template>
 

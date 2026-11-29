@@ -1,5 +1,5 @@
 <script setup lang="ts" generic="K extends string">
-// 两张（或几张）大标签卡（1.1-2 的两种考验、1.6-4 的两个代价）：没看过的卡闪动并带"还没看"角标，提醒别漏掉。
+// 两张（或几张）大标签卡（1.1-2 的两种考验、1.6-4 的两个代价、1.8-2 的三个要点）：没看过的卡闪动并带"还没看"角标，提醒别漏掉。
 // 键盘按 W3C ARIA 的 Tabs 模式：左右键（Home / End）在卡之间移动并选中，空格、回车选中；这些键不再冒泡到章节的翻页快捷键。
 // panel 是标签面板（role="tabpanel"）的 id：两张卡共用一个面板（1.1-2 两种考验共用同一组粒子舞台，不能拆成两份），
 // 所以只有选中的那张标签带 aria-controls 指向它，未选中的不带（aria-controls 对 tab 不是必需的，不留指向不存在元素的引用）
@@ -67,7 +67,8 @@ function onKey(e: KeyboardEvent, k: number) {
 <style scoped>
 .tests {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 10px;
 }
 .test {
@@ -117,6 +118,6 @@ function onKey(e: KeyboardEvent, k: number) {
   background: var(--danger);
 }
 @media (max-width: 560px) {
-  .tests { grid-template-columns: 1fr; }
+  .tests { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); }
 }
 </style>
