@@ -4,7 +4,8 @@
 import { computed } from 'vue'
 import { fillBi, tx } from '../app/settings'
 import { crossover, lineFit, terminalU, T_REF_PIN } from '../engine/physics/pin'
-import { FWD, fwdCurve, toPath } from '../devices/power-diode/staticCurves'
+import { FWD, fwdCurve } from '../devices/power-diode/staticCurves'
+import { toPath } from '../app/chartAxis'
 import { UI_STATIC as U } from '../devices/power-diode/sections/uiStatic'
 
 const props = withDefaults(

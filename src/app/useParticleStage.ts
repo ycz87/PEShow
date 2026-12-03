@@ -9,6 +9,8 @@ import { PnBundle } from '../engine/physics/pnBundle'
 import type { PnSim } from '../engine/physics/pnSim'
 import type { Layers, StageLayout } from '../engine/render/layout'
 import type { TraceInfo } from '../engine/render/tracer'
+import type { StageCircuit } from '../engine/render/circuit'
+import type { StageCtx } from '../engine/render/stage'
 
 const NO_LAYERS: Layers = { field: false, potential: false, conc: false, band: false }
 const POLL_MS = 120
@@ -22,6 +24,10 @@ export interface ParticleStageOpts<S extends PnSim> {
   /** 粒子数滑块 → 构造参数 n */
   count: (density: number) => number
   tracing?: Ref<boolean>
+  /** 外电路的画法（默认二极管的两端回路；BJT 舞台是两个回路） */
+  circuit?: (ctx: StageCtx) => StageCircuit
+  /** 器件下方另留的高度（像素，BJT 舞台的基极回路） */
+  padB?: number
   /** 调试时挂到 window.__pdvl 上的名字（默认 renderer） */
   debugKey?: string
   /** 仿真建好、渲染器初始化之前调用（设偏置、器件长度等） */
@@ -60,7 +66,8 @@ export function useParticleStage<S extends PnSim>(o: ParticleStageOpts<S>) {
   onMounted(async () => {
     const host = o.host.value!
     hostW.value = host.clientWidth
-    const pr = new PnRenderer(host, new PnBundle(o.count(settings.density), o.make, null))
+    const pr = new PnRenderer(host, new PnBundle(o.count(settings.density), o.make, null), o.circuit)
+    pr.padB = o.padB ?? 0
     o.setup?.(pr, pr.sim as S)
     depl.value = pr.sim.depletion
     pr.layers = { ...NO_LAYERS }

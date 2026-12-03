@@ -1,4 +1,4 @@
-// 1.3 静态特性图共用的曲线与刻度：正向端电压曲线、反向漏电流曲线（按温度缓存）、对数刻度
+// 1.3 静态特性图共用的曲线：正向端电压曲线、反向漏电流曲线（按温度缓存）。坐标小工具在 app/chartAxis.ts
 import { BV_PIN, matAt, reverseI, terminalU } from '../../engine/physics/pin'
 
 /** 正向图：横轴 0–2.6 V，纵轴 0–90 A */
@@ -36,29 +36,6 @@ export function revCurve(tC: number): Pts {
     revCache.set(tC, pts)
   }
   return pts
-}
-
-/** 折线路径 */
-export const toPath = (pts: Pts, X: (u: number) => number, Y: (i: number) => number) =>
-  pts.map(([u, i], k) => `${k ? 'L' : 'M'}${X(u).toFixed(1)} ${Y(i).toFixed(1)}`).join(' ')
-
-const SUP: Record<string, string> = { '-': '⁻', 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹' }
-/** 10 的整数次幂写成 10ⁿ（0.001 … 1000 写成小数） */
-export function pow10Label(k: number) {
-  if (k >= -3 && k <= 3) return String(10 ** k)
-  return '10' + String(k).split('').map((c) => SUP[c]).join('')
-}
-
-/** 对数刻度：主刻度 10ᵏ，细刻度 2…9 × 10ᵏ */
-export function logTicks(lo: number, hi: number) {
-  const majors: number[] = []
-  const minors: number[] = []
-  for (let k = Math.floor(Math.log10(lo)); k <= Math.ceil(Math.log10(hi)); k++) {
-    const v = 10 ** k
-    if (v >= lo * 0.999 && v <= hi * 1.001) majors.push(k)
-    for (let d = 2; d <= 9; d++) if (d * v > lo && d * v < hi) minors.push(d * v)
-  }
-  return { majors, minors }
 }
 
 /** 页面上写的击穿电压：经验式算得 1387 V，与讲解文字一致取整到 10 V（约 1390 V） */

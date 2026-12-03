@@ -13,6 +13,8 @@ export interface StageLayout {
   devH: number
   /** 外电路导线（顶边）的 y 坐标 */
   wireY: number
+  /** 器件下方另留的高度（BJT 舞台的基极回路画在这里；其他舞台为 0） */
+  padB: number
   rows: { key: LayerKey; y0: number; h: number }[]
 }
 
@@ -35,26 +37,29 @@ function stripTotal(width: number, layers: Layers) {
   return enabled.length ? enabled.reduce((a, k) => a + WEIGHT[k], 0) * stripUnit(width) + 14 : 0
 }
 
-/** 由宽度与图层决定舞台高度：器件区高度只随宽度变化，打开图层时舞台向下长高，器件区不被挤压 */
-export function stageHeight(width: number, layers: Layers) {
+/**
+ * 由宽度与图层决定舞台高度：器件区高度只随宽度变化，打开图层时舞台向下长高，器件区不被挤压。
+ * padB：器件下方另留的高度（BJT 舞台的基极回路）
+ */
+export function stageHeight(width: number, layers: Layers, padB = 0) {
   const devH = Math.min(440, Math.max(260, width * 0.44))
-  return Math.round(topMargin(width) + devH + stripTotal(width, layers) + 18)
+  return Math.round(topMargin(width) + devH + padB + stripTotal(width, layers) + 18)
 }
 
-export function stageLayout(width: number, height: number, layers: Layers): StageLayout {
+export function stageLayout(width: number, height: number, layers: Layers, padB = 0): StageLayout {
   const padX = Math.round(Math.max(26, width * 0.035))
   const top = topMargin(width)
   const unit = stripUnit(width)
   const stripH = stripTotal(width, layers)
   const devY0 = top
-  const devH = Math.max(120, height - top - stripH - 18)
+  const devH = Math.max(120, height - top - stripH - padB - 18)
   const rows: StageLayout['rows'] = []
-  let y = devY0 + devH + 14
+  let y = devY0 + devH + padB + 14
   for (const k of LAYER_ORDER) {
     if (!layers[k]) continue
     const h = WEIGHT[k] * unit
     rows.push({ key: k, y0: y, h: h - 8 })
     y += h
   }
-  return { width, height, devX0: padX, devW: width - 2 * padX, devY0, devH, wireY: 30, rows }
+  return { width, height, devX0: padX, devW: width - 2 * padX, devY0, devH, wireY: 30, padB, rows }
 }

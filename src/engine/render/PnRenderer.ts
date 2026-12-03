@@ -6,7 +6,7 @@ import { PnBundle } from '../physics/pnBundle'
 import { BINS, type SimEvent } from '../physics/pnSim'
 import { carrierTexture, ionTexture, CORE } from './textures'
 import { stageLayout, type Layers, type StageLayout } from './layout'
-import { Circuit } from './circuit'
+import { Circuit, type StageCircuit } from './circuit'
 import { drawDrift } from './drift'
 import { ElectronGroup } from './group'
 import { LapDemo } from './lap'
@@ -36,6 +36,8 @@ export class PnRenderer implements StageCtx {
   layers: Layers = { field: true, potential: true, conc: false, band: false }
   /** 器件画多长（占舞台全宽的比例）：第 1 章用同一把尺对比两个结时，短的那个画得短 */
   devSpan = 1
+  /** 器件下方另留的高度（像素）：BJT 舞台的基极回路画在这里 */
+  padB = 0
   /** 不开电场图层时也在器件里画电场箭头（第 1 章：电场图另由舞台组件画在下方） */
   fieldArrows = false
   /** 是否显示各区平均定向速度 */
@@ -84,16 +86,21 @@ export class PnRenderer implements StageCtx {
   // 追踪轨迹（画在载流子下方）与各子模块
   private trail = new Graphics()
   private ripples = new Ripples()
-  private circuit = new Circuit(this)
+  /** 外电路：默认是二极管的两端回路（A–电池–K）；BJT 舞台换成两个回路（见 bjtCircuit.ts） */
+  private circuit: StageCircuit
   private tracer = new Tracer(this)
   private group = new ElectronGroup(this)
   /** "一个电子走一圈"的示意演示，画在导线之上 */
   private lap = new LapDemo(this)
   private lapG = new Graphics()
 
-  /** perType：每种载流子的个数（第 0 章）；也可直接传入器件的 bundle（第 1 章起） */
-  constructor(private host: HTMLElement, perType: number | PnBundle = 900) {
+  /**
+   * perType：每种载流子的个数（第 0 章）；也可直接传入器件的 bundle（第 1 章起）。
+   * circuit：外电路的画法（默认二极管的两端回路）
+   */
+  constructor(private host: HTMLElement, perType: number | PnBundle = 900, circuit: (ctx: StageCtx) => StageCircuit = (ctx) => new Circuit(ctx)) {
     this.bundle = typeof perType === 'number' ? new PnBundle(perType) : perType
+    this.circuit = circuit(this)
     this.lap.onRecombine = (x, y) => this.ripples.add({ kind: 'pair', gen: false, x, y, eUid: 0, hUid: 0 }, true)
   }
 
@@ -320,7 +327,7 @@ export class PnRenderer implements StageCtx {
   resize(w: number, h: number) {
     if (!this.ready || w < 10 || h < 10) return
     this.app.renderer.resize(w, h)
-    const L = stageLayout(w, h, this.layers)
+    const L = stageLayout(w, h, this.layers, this.padB)
     this.L = { ...L, devW: L.devW * this.devSpan }
     const H = this.L.devH / this.L.devW
     const old = this.sim.H

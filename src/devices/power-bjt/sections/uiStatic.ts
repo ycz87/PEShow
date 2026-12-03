@@ -1,0 +1,85 @@
+// 2.3 静态特性的界面文字（图表、读数、各区的解释）
+import type { Region, BaseConn } from '../staticData'
+
+type Bi = { zh: string; en?: string }
+
+export const UI_STATIC = {
+  ref: { zh: '曲线为示例功率 BJT 的模型（25 °C）；圆点为 onsemi MJE13007 手册（Rev. 10）典型曲线的读点。', en: 'Lines: example model (25 °C). Dots: MJE13007 datasheet typical curves.' },
+  axis: {
+    uce: { zh: 'U_CE（V）', en: 'U_CE (V)' },
+    ic: { zh: 'I_C（A）', en: 'I_C (A)' },
+  },
+  ib: { zh: '基极电流 I_B', en: 'Base current I_B' },
+  uce: { zh: '集射电压 U_CE', en: 'U_CE' },
+  ro: {
+    ic: { zh: '集电极电流 I_C', en: 'I_C' },
+    ube: { zh: '发射结电压 U_BE', en: 'U_BE' },
+    beta: { zh: 'I_C / I_B', en: 'I_C / I_B' },
+    region: { zh: '工作区', en: 'Region' },
+    ubci: { zh: '集电结（基区一侧）', en: "Collector junction (base side)" },
+    fwd: { zh: '正偏', en: 'forward' },
+    rev: { zh: '反偏', en: 'reverse' },
+  },
+  regions: {
+    cutoff: { zh: '截止区', en: 'Cut-off' },
+    active: { zh: '放大区', en: 'Active' },
+    quasi: { zh: '准饱和区', en: 'Quasi-saturation' },
+    sat: { zh: '饱和区', en: 'Saturation' },
+  } as Record<Region, Bi>,
+  explain: {
+    cutoff: { zh: 'I_B = 0（或基极反偏）：发射结不注入，只有很小的漏电流。开关的"断"。', en: 'No base current: only leakage flows. The switch is off.' },
+    active: { zh: '集电结两侧都反偏：I_C ≈ βI_B，几乎不随 U_CE 变（曲线近乎水平）。开关过程中短暂经过这里；功率电路一般不让它停在这里——电压、电流同时很大，发热最多。', en: 'Collector junction reverse-biased: I_C ≈ βI_B, nearly flat. Switches only pass through it.' },
+    quasi: { zh: '集电结在基区一侧已经正偏，空穴注入 N⁻、调制了靠基区的一段；另一段还是电阻。I_C 比 βI_B 小、随 U_CE 缓慢增大。功率 BJT 特有，大电流导通时常处在这里。', en: 'The base-side junction is forward-biased; part of N⁻ is modulated. Specific to power BJTs.' },
+    sat: { zh: '整个 N⁻ 都被空穴淹没，U_CE 只有零点几伏到一两伏，I_C 由外电路决定。开关的"通"；代价是存了大量电荷，关断前要先抽走（2.4）。', en: 'All of N⁻ is flooded: low U_CE, current set by the circuit. The switch is on — at the cost of stored charge.' },
+  } as Record<Region, Bi>,
+  pickRegion: { zh: '点一个区看解释', en: 'Pick a region' },
+  familyNote: { zh: '横轴只画到 20 V：放大区向右一直延伸到几百伏。曲线族的 I_B = 0.05、0.1、0.2、0.35、0.6 A；粗线是滑块选的 I_B。两条虚线：放大 / 准饱和分界（集电结在基区一侧刚好不正偏），准饱和 / 饱和分界（N⁻ 衬底一端的空穴浓度刚好等于 N_C）。', en: 'Axis stops at 20 V; the active region extends to hundreds of volts.' },
+  quasi: {
+    ib: { zh: '基极电流固定为 {ib} A', en: 'Base current fixed at {ib} A' },
+    profile: { zh: 'N⁻ 区的载流子浓度（对数；横轴是到基区的距离）', en: 'Carriers in N⁻ (log; distance from the base)' },
+    holes: { zh: '空穴 p', en: 'Holes p' },
+    electrons: { zh: '电子 n = N_C + p', en: 'Electrons n = N_C + p' },
+    doping: { zh: 'N⁻ 掺杂 N_C', en: 'N⁻ doping N_C' },
+    none: { zh: '没有空穴注入 N⁻（放大区）', en: 'No holes in N⁻ (active region)' },
+    below: { zh: '刚开始注入：空穴浓度还低于图的下限（10¹³ cm⁻³）', en: 'Injection just starting: below the plotted range' },
+    strip: { zh: '器件（N⁻ 按空穴浓度着色）', en: 'Device (N⁻ shaded by hole density)' },
+    width: { zh: '被调制的一段', en: 'Modulated length' },
+    qc: { zh: 'N⁻ 存储的空穴', en: 'Holes stored in N⁻' },
+    uepi: { zh: 'N⁻ 上的压降', en: 'Drop across N⁻' },
+    curve: { zh: '这条输出特性', en: 'This output curve' },
+  },
+  beta: {
+    hfeTitle: { zh: '电流增益 h_FE（U_CE = 5 V）', en: 'h_FE (U_CE = 5 V)' },
+    vsatTitle: { zh: '饱和压降 U_CE(sat)（I_C/I_B = 5）', en: 'U_CE(sat) (I_C/I_B = 5)' },
+    ic: { zh: '集电极电流 I_C', en: 'Collector current I_C' },
+    model: { zh: '示例模型', en: 'Model' },
+    ds: { zh: 'MJE13007 典型（读图）', en: 'MJE13007 typical' },
+    ib: { zh: '所需基极电流（U_CE = 5 V）', en: 'Base current needed (5 V)' },
+    web: { zh: '只计韦伯斯特效应（基区大注入）', en: 'Webster effect only (base high injection)' },
+    gap: { zh: '两线之间：准饱和造成的下降', en: 'Gap: drop due to quasi-saturation' },
+    webRo: { zh: '只计韦伯斯特效应', en: 'Webster effect only' },
+    why: { zh: '大电流时 h_FE 下降有两个原因：先是韦伯斯特效应（基区大注入），2 A 以下的下降几乎全来自它；再往上，U_CE = 5 V 时 N⁻ 的压降已不可忽略，进入准饱和（N⁻ 的存储电荷要基极电流来补），它的分量越来越大，到 8 A 时两者造成的下降差不多。', en: 'Two causes: below ~2 A almost all of the drop is the Webster effect (base high injection); above that quasi-saturation at 5 V adds a growing share, about equal at 8 A.' },
+  },
+  block: {
+    title: { zh: '阻断特性：四种基极接法（对数纵轴）', en: 'Blocking for four base connections (log)' },
+    conns: {
+      cex: { zh: '基极反偏 U_CEX', en: 'Base reverse-biased U_CEX' },
+      ces: { zh: '基极短路 U_CES', en: 'Base shorted U_CES' },
+      cer: { zh: '经 100 Ω 接 U_CER', en: '100 Ω to emitter U_CER' },
+      ceo: { zh: '基极开路 U_CEO', en: 'Base open U_CEO' },
+    } as Record<BaseConn, Bi>,
+    why: {
+      cex: { zh: '发射结反偏，发射区不注入：集电结的漏电流全部从基极流走，耐压就是集电结本身的击穿电压，与 U_CBO（发射极开路）几乎相同。', en: 'The emitter is cut off; leakage leaves through the base: the voltage equals the collector-junction breakdown.' },
+      ces: { zh: '基极与发射极短路：漏电流从基极经短路线流走，发射结上几乎没有电压。只有雪崩电流大到在基区电阻上压出零点几伏（示例要 1 A 以上）时，发射结才开始注入、电压才折回，所以在测试电流下与 U_CEX 几乎一样（MJE13007 的 U_CES 额定就是 700 V）。', en: 'Leakage leaves through the short; only an avalanche current above ~1 A forward-biases the emitter, so U_CES ≈ U_CEX.' },
+      cer: { zh: '基极经电阻接发射极：漏电流流过电阻，在发射结上压出电压。电流到几毫安，发射结就开始注入，晶体管作用把漏电流放大，电压折回——测试电流下的耐压在 U_CES 与 U_CEO 之间，电阻越大越接近 U_CEO。', en: 'Leakage through the resistor forward-biases the emitter at a few mA; the voltage snaps back between U_CES and U_CEO.' },
+      ceo: { zh: '基极开路：漏电流无路可走，只能流进基区当作基极电流，被放大 β 倍；放大后的电流又被雪崩倍增 M 倍。αM = 1 时电流不受限制，耐压最低。', en: 'Base open: leakage becomes base current, amplified by β and then by M; breakdown when αM = 1.' },
+    } as Record<BaseConn, Bi>,
+    atTest: { zh: '10 mA 时的电压', en: 'Voltage at 10 mA' },
+    open: { zh: '开路', en: 'open' },
+    ds: { zh: 'MJE13007 额定', en: 'MJE13007 rating' },
+    dsVal: { cex: '—', ces: 'U_CES 700 V', cer: '—', ceo: 'U_CEO(sus) 400 V' } as Record<BaseConn, string>,
+    test: { zh: '测试电流 10 mA', en: 'Test current 10 mA' },
+    order: { zh: '同一只管子（10 mA 时）：U_CBO ≈ U_CEX ≈ U_CES > U_CER > U_CEO。基极短路与反偏的差别只在很大的电流下才显出来；关断、截止时最好让基极反偏，至少不要让基极开路。', en: 'Same device at 10 mA: U_CBO ≈ U_CEX ≈ U_CES > U_CER > U_CEO. Keep the base reverse-biased when off.' },
+    scaled: { zh: '漏电流用耗尽层产生电流（产生寿命 100 µs），比手册的规格上限（主要是表面漏电）小得多，只看曲线形状；α 取小电流时的值（β = 21）且不随电流变化；倍增因子用 Miller 经验式（n = 6）。基极短路时的等效基区电阻 0.5 Ω 是示意。击穿电压是平行平面的值，没有计终端结构，所以比手册额定值高。', en: 'Leakage is depletion generation only (shape matters, not magnitude); constant α; Miller multiplication (n = 6); plane-parallel breakdown.' },
+  },
+}

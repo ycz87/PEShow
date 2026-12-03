@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // 页面外壳：顶栏（品牌、吉祥物、语言）、章节条、当前章节、页脚；风格与深浅主题由右下角悬浮按钮切换。
-// 章节由地址里的 #ch0、#ch1 决定，第 1 章按需加载（含 3D 部分），不拖慢第 0 章
+// 章节由地址里的 #ch0、#ch1… 决定，第 1 章起按需加载（第 1 章含 3D 部分），不拖慢第 0 章
 import { defineAsyncComponent, onBeforeUnmount, onMounted, ref, watchEffect } from 'vue'
 import Bi from './components/Bi.vue'
 import BrandMark from './components/BrandMark.vue'
@@ -10,13 +10,14 @@ import { settings, type Lang } from './app/settings'
 import { STYLE_IDS, applyTokens } from './design/tokens'
 
 const DiodeChapter = defineAsyncComponent(() => import('./devices/power-diode/DiodeChapter.vue'))
+const BjtChapter = defineAsyncComponent(() => import('./devices/power-bjt/BjtChapter.vue'))
 
 watchEffect(() => applyTokens(settings.style, settings.theme))
 
 const chapters = [
   { zh: '半导体基础', en: 'Semiconductor basics', ready: true },
   { zh: '功率二极管', en: 'Power diode', ready: true },
-  { zh: '功率 BJT', en: 'Power BJT' },
+  { zh: '功率 BJT', en: 'Power BJT', ready: true },
   { zh: '晶闸管家族', en: 'Thyristors' },
   { zh: '功率 MOSFET', en: 'Power MOSFET' },
   { zh: 'IGBT', en: 'IGBT' },
@@ -107,6 +108,7 @@ const TEXT = {
 
   <PnChapter v-if="chapter === 0" />
   <DiodeChapter v-else-if="chapter === 1" />
+  <BjtChapter v-else-if="chapter === 2" />
 
   <footer class="footer">
     <p class="credit">

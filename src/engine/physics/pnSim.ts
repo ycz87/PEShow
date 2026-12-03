@@ -30,7 +30,8 @@ export interface PairEvent {
 /** 外电路事件：out = true 表示一个电子从器件进入导线 */
 export interface ContactEvent {
   kind: 'contact'
-  side: 'A' | 'K'
+  /** A、K：二极管的阳极、阴极（BJT 舞台借用为发射极、集电极）；B：BJT 的基极 */
+  side: 'A' | 'K' | 'B'
   /** 在接触处出现 / 消失的是哪种载流子 */
   who: Kind
   /**
@@ -313,11 +314,11 @@ export class PnSim {
     return this.tAvg > 0 ? this.occAvg[kind * 3 + zone] / this.tAvg : 0
   }
 
-  protected contact(side: 'A' | 'K', who: Kind, out: boolean, y: number, uid: number) {
+  protected contact(side: ContactEvent['side'], who: Kind, out: boolean, y: number, uid: number) {
     if (side === 'A') {
       this.counts.outA += out ? 1 : -1
       this.chargeIn += out ? 1 : -1
-    } else {
+    } else if (side === 'K') {
       this.counts.inK += out ? -1 : 1
     }
     this.events.push({ kind: 'contact', side, who, out, y, uid })
@@ -352,13 +353,19 @@ export class PnSim {
     return 2 * this.niBin
   }
 
+  /** 第 b 列的寿命（器件可按区改写，如 BJT 重掺杂发射区的少子寿命短得多） */
+  protected tauAt(b: number) {
+    void b
+    return this.tau
+  }
+
   protected pairs(dt: number) {
     const E = this.electrons
     const Hh = this.holes
     const ni = this.niBin
     const floor = this.pairFloor
     for (let b = 0; b < BINS; b++) {
-      const kappa = 1 / (this.tau * Math.max(this.dens.n[b] + this.dens.p[b], floor))
+      const kappa = 1 / (this.tauAt(b) * Math.max(this.dens.n[b] + this.dens.p[b], floor))
       const eb = this.eBins[b]
       const hb = this.hBins[b]
       let nR = poisson(eb.length * hb.length * kappa * dt)
@@ -436,9 +443,12 @@ export class PnSim {
         y += vy * dt
         if (y < 0) { y = -y; vy = -vy }
         if (y > H) { y = 2 * H - y; vy = -vy }
-        // 器件内部的"墙"（PN 结没有；PiN 的理想发射极界面有）
-        const wx = this.wall(kind, x0, x)
-        if (wx !== null) { x = wx; vx = -vx }
+        // 器件内部的"墙"（PN 结没有；PiN 的理想发射极界面有）或零宽度的势能台阶（BJT 的发射结：越过时速度改变）
+        const wx = this.wall(kind, x0, x, vx)
+        if (wx !== null) {
+          if (typeof wx === 'number') { x = wx; vx = -vx }
+          else { x = wx.x; vx = wx.vx }
+        }
 
         // 欧姆接触：左侧为 P 区接触（阳极 A），右侧为 N 区接触（阴极 K）
         if (x < 0) {
@@ -481,11 +491,15 @@ export class PnSim {
     return sign * vth2 * B * profile(x, w).df
   }
 
-  /** 从 x0 走到 x 时是否撞上器件内部的墙：撞上时返回反射后的位置，否则 null */
-  protected wall(kind: Kind, x0: number, x: number): number | null {
+  /**
+   * 从 x0 走到 x（速度 vx）时是否撞上器件内部的墙：撞上时返回反射后的位置（速度反向），
+   * 越过台阶、速度改变时返回新的位置与速度，什么都没碰到返回 null
+   */
+  protected wall(kind: Kind, x0: number, x: number, vx: number): number | { x: number; vx: number } | null {
     void kind
     void x0
     void x
+    void vx
     return null
   }
 

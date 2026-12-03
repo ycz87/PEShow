@@ -21,7 +21,7 @@ export interface TraceInfo {
   ageFromBirth: boolean
   crossings: number
   status: TraceStatus
-  exitSide: 'A' | 'K' | null
+  exitSide: ContactEvent['side'] | null
   /** 在器件中的归一化横坐标（卡片放在另一侧，不挡住它） */
   x: number
 }
@@ -117,7 +117,7 @@ export class Tracer {
     }
   }
 
-  private end(status: TraceStatus, side: 'A' | 'K' | null = null) {
+  private end(status: TraceStatus, side: ContactEvent['side'] | null = null) {
     if (!this.info) return
     this.info.status = status
     this.info.exitSide = side
@@ -134,6 +134,8 @@ export class Tracer {
 
   /** 接触事件：记下从导线来的载流子（导线送进电子，或抽走价电子留下空穴）；被追踪者到达电极则结束 */
   onContact(e: ContactEvent) {
+    // 追踪只用于二极管舞台（A、K 两端），没有基极
+    if (e.side === 'B') return
     if (e.out === (e.who === 1)) this.birth(e.uid, e.side === 'A' ? 'wireA' : 'wireK')
     const tr = this.info
     if (tr && tr.status === 'free' && e.uid === this.uid && e.who === tr.kind) this.end('exited', e.side)

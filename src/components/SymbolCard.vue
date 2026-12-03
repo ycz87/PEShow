@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// 标题区右侧的图形符号卡片（GB/T 4728.5 / IEC 60617）：二极管符号随导通状态点亮
+// 标题区右侧的图形符号卡片（GB/T 4728.5 / IEC 60617）：默认是二极管符号，随导通状态点亮；
+// 别的器件把自己的符号放进默认插槽（第 2 章的 NPN 晶体管）
 import Bi from './Bi.vue'
 import DiodeSymbol from './DiodeSymbol.vue'
 import type { BiText } from '../app/settings'
@@ -18,7 +19,7 @@ const TEXT = {
       <b><Bi :t="TEXT.symbol" /></b>
       <small>{{ TEXT.std }}</small>
     </figcaption>
-    <DiodeSymbol :conducting="conducting" :schottky="schottky" />
+    <slot><DiodeSymbol :conducting="conducting" :schottky="schottky" /></slot>
     <p class="sym-note"><Bi :t="note" /></p>
   </figure>
 </template>

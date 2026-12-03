@@ -5,7 +5,8 @@
 import { computed } from 'vue'
 import { fillBi, tx } from '../app/settings'
 import { BV_PIN, matAt, reverseI, T_REF_PIN } from '../engine/physics/pin'
-import { BV_SHOWN, REV, logTicks, pow10Label, revCurve, toPath } from '../devices/power-diode/staticCurves'
+import { BV_SHOWN, REV, revCurve } from '../devices/power-diode/staticCurves'
+import { logTicks, pow10Label, toPath } from '../app/chartAxis'
 import { UI_STATIC as U } from '../devices/power-diode/sections/uiStatic'
 
 const props = withDefaults(defineProps<{ t?: number; ref25?: boolean; op?: number | null; hl?: string | null }>(), {
